@@ -281,7 +281,7 @@
 
       const CAP_MS = 8 * 60 * 1000;
       const TOTAL_ZONES = 5;
-      const STORAGE = 'drop_zone_5_v5';
+      const STORAGE = 'drop_zone_5_v6';
       const MAX_HP = 130;
       const MAX_SHD = 45;
       const PLAYER_PELLET_DMG = 14;
@@ -291,6 +291,9 @@
       const BOT_RADIUS = 15;
       const WALL_MAX_HP = 70;
       const BOOST_HP = 40;
+      const BOOST_TTL = 17;
+      const BOOST_CD_MIN = 6;
+      const BOOST_CD_SPREAD = 7.5;
       const INVULN_SEC = 0.35;
       const REBOUND_SPEED = 420;
       const ZONES = {
@@ -379,7 +382,7 @@
       let player = { x: 290, y: 250, vx: 0, vy: 0, r: 14, hp: MAX_HP, builds: 3, fireCd: 0, bounceCd: 0 };
       let zone = 1, elims = 0, score = 0, ringR = 235, ringPulse = 0, shake = 0;
       let bots = [], shots = [], walls = [], sparks = [];
-      let boost = null, nextBoostIn = 10;
+      let boost = null, nextBoostIn = 7;
       let recentBoosts = stats.recentBoosts.slice();
       let activePad = null;
 
@@ -590,7 +593,7 @@
         const ang = Math.random() * Math.PI * 2;
         const dist = Math.random() * ringR * 0.65;
         const kind = pickBoostKind();
-        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 14, ttl: 14, kind };
+        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 14, ttl: BOOST_TTL, kind };
       }
 
       function resetToStart() {
@@ -602,7 +605,7 @@
         zone = 1; elims = 0; score = 0; aimAngle = 0;
         viewOffset = { x: 0, y: 0 };
         shots = []; walls = []; sparks = [];
-        boost = null; nextBoostIn = 8 + Math.random() * 8;
+        boost = null; nextBoostIn = 5 + Math.random() * 5;
         ringPulse = 0; shake = 0;
         player = { x: 290, y: 250, vx: 0, vy: 0, r: 14, hp: MAX_HP, builds: 3, fireCd: 0, bounceCd: 0 };
         clockEl.textContent = '08:00';
@@ -764,7 +767,7 @@
 
         if (!boost) {
           nextBoostIn -= dt;
-          if (nextBoostIn <= 0) { spawnBoost(); nextBoostIn = 8.5 + Math.random() * 10.5; }
+          if (nextBoostIn <= 0) { spawnBoost(); nextBoostIn = BOOST_CD_MIN + Math.random() * BOOST_CD_SPREAD; }
         } else {
           boost.ttl -= dt;
           if (boost.ttl <= 0) boost = null;
