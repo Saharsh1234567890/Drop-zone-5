@@ -90,6 +90,25 @@
       cursor: crosshair;
       touch-action: none;
     }
+    .reset-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+      cursor: pointer;
+    }
+    .reset-overlay.show { display: flex; }
+    .reset-word {
+      font-size: clamp(48px, 12vw, 88px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #f8fafc;
+      text-transform: uppercase;
+      text-shadow: 0 8px 32px rgba(56, 189, 248, 0.45);
+    }
     .touch-stick {
       position: absolute;
       bottom: 14px;
@@ -207,6 +226,9 @@
 
     <div class="arena">
       <canvas id="c" width="800" height="500"></canvas>
+      <div class="reset-overlay" id="resetOverlay" role="button" tabindex="0" aria-label="Reset">
+        <span class="reset-word">Reset</span>
+      </div>
       <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
       <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick"><div class="touch-knob" id="aimKnob"></div></div>
       <div class="touch-actions">
@@ -256,6 +278,7 @@
 
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
+      const resetOverlay = document.getElementById('resetOverlay');
       const clockEl = document.getElementById('clock');
       const zoneEl = document.getElementById('zone');
       const hpFillEl = document.getElementById('hpFill');
@@ -380,7 +403,6 @@
         const rtVal = gp.buttons[7] ? gp.buttons[7].value : 0;
         const rtPressed = Boolean((gp.buttons[7] && gp.buttons[7].pressed) || rtVal > 0.35);
 
-        // Builder Pro: B (buttons[1]) toggles Build Mode; RT places wall in Build Mode or fires in Combat
         const bPressed = Boolean(gp.buttons[1] && gp.buttons[1].pressed);
         if (bPressed && !padBuildPrev && active) {
           buildMode = !buildMode;
@@ -389,7 +411,6 @@
         }
         padBuildPrev = bPressed;
 
-        // RB (buttons[5]) quick-places a cover wall directly in Builder Pro
         const rbPressed = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
         if (rbPressed && !padQuickWallPrev && active) {
           placeWall();
@@ -398,7 +419,6 @@
         }
         padQuickWallPrev = rbPressed;
 
-        // L3 (buttons[10]) sprint burst
         const l3Pressed = Boolean(gp.buttons[10] && gp.buttons[10].pressed);
         if (l3Pressed && !padSprintPrev && active) {
           sprintTimer = 0.65;
@@ -413,9 +433,11 @@
           padFire = rtPressed;
         }
 
-        // Menu (buttons[9]) starts/restarts drop when idle
         const startPressed = Boolean(gp.buttons[9] && gp.buttons[9].pressed);
-        if (startPressed && !padStartPrev && !active) startDrop();
+        if (startPressed && !padStartPrev && !active) {
+          if (resetOverlay.classList.contains('show')) resetToStart();
+          else startDrop();
+        }
         padStartPrev = startPressed;
       }
 
@@ -449,13 +471,12 @@
         boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 13, ttl: 14 };
       }
 
-      function startDrop() {
-        if (rafId) cancelAnimationFrame(rafId);
-        active = true;
-        startTs = performance.now();
-        prevTs = startTs;
-        zone = 1; elims = 0; score = 0; aimAngle = 0;
+      function resetToStart() {
+        active = false;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        firingTouch = false; mouseDown = false; padFire = false;
         buildMode = false; sprintTimer = 0; syncModeHud();
+        zone = 1; elims = 0; score = 0; aimAngle = 0;
         viewOffset = { x: 0, y: 0 };
         shots = []; walls = []; sparks = [];
         boost = null; nextBoostIn = 8 + Math.random() * 8;
@@ -466,9 +487,19 @@
         buildsEl.textContent = '3';
         elimsEl.textContent = '0';
         scoreEl.textContent = '0';
+        startBtn.textContent = 'Drop In (5-Min Cap)';
+        resetOverlay.classList.remove('show');
+        lockCard.classList.remove('show');
         syncHp();
         spawnZone(1);
-        lockCard.classList.remove('show');
+        draw();
+      }
+
+      function startDrop() {
+        resetToStart();
+        active = true;
+        startTs = performance.now();
+        prevTs = startTs;
         startBtn.textContent = 'Drop Active (05:00)';
         tone(440, 0.12, 'sawtooth', 0.05);
         draw();
@@ -487,6 +518,7 @@
         tone(660, 0.2, 'sine', 0.07);
         lockCard.innerHTML = `<strong>${reason}</strong><br>High Score: <strong>${stats.best}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong> · Drops: ${stats.drops}.<br>TV bypassed—grab water and head back to your desk.`;
         lockCard.classList.add('show');
+        resetOverlay.classList.add('show');
       }
 
       function placeWall() {
@@ -755,6 +787,11 @@
 
       window.addEventListener('gamepadconnected', () => setPadHud(true));
       window.addEventListener('gamepaddisconnected', () => setPadHud(false));
+
+      resetOverlay.addEventListener('click', resetToStart);
+      resetOverlay.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); resetToStart(); }
+      });
 
       startBtn.onclick = startDrop;
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
