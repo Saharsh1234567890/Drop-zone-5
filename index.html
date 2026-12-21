@@ -281,13 +281,15 @@
 
       const CAP_MS = 8 * 60 * 1000;
       const TOTAL_ZONES = 5;
-      const STORAGE = 'drop_zone_5_v2';
+      const STORAGE = 'drop_zone_5_v3';
       const MAX_HP = 130;
       const MAX_SHD = 45;
       const SHD_DURATION = 8;
       const PLAYER_PELLET_DMG = 14;
       const DMG_BOOST_BONUS = 8;
       const DMG_BOOST_DURATION = 12;
+      const BOT_MAX_HP = 60;
+      const BOT_RADIUS = 15;
       const WALL_MAX_HP = 70;
       const BOOST_HP = 40;
       const INVULN_SEC = 0.35;
@@ -549,34 +551,25 @@
         hpFillEl.style.width = `${Math.max(0, Math.min(100, (player.hp / MAX_HP) * 100))}%`;
       }
 
-      function botArchetype(i, z) {
-        if (z >= 4 && i % 4 === 0) return 'tank';
-        if (i % 3 === 1) return 'rusher';
-        if (i % 3 === 2) return 'burst';
-        return 'standard';
-      }
-
       function spawnZone(z) {
-        const cfg = ZONES[z] || ZONES[TOTAL_ZONES];
-        ringR = Math.max(195, 235 - (z - 1) * 10);
+        const clampedZone = Math.min(TOTAL_ZONES, Math.max(1, z));
+        const cfg = ZONES[clampedZone];
+        ringR = Math.max(195, 235 - (clampedZone - 1) * 10);
         player.builds = Math.min(3, player.builds + 2);
         const cx = 400, cy = 250;
         bots = Array.from({ length: cfg.bots }, (_, i) => {
-          const kind = botArchetype(i, z);
           const ang = (i / cfg.bots) * Math.PI * 2 + 0.4;
           const dir = Math.random() * Math.PI * 2;
-          const speedMult = kind === 'rusher' ? 1.35 : kind === 'tank' ? 0.72 : 1;
-          const hp = kind === 'tank' ? 115 : kind === 'rusher' ? 48 : 60;
-          const dmg = kind === 'tank' ? cfg.dmg + 4 : kind === 'burst' ? Math.max(6, Math.round(cfg.dmg * 0.72)) : cfg.dmg;
           return {
-            kind, r: kind === 'tank' ? 20 : kind === 'rusher' ? 13 : 15,
+            r: BOT_RADIUS,
             x: cx + Math.cos(ang) * ringR * 0.56,
             y: cy + Math.sin(ang) * ringR * 0.56,
-            vx: Math.cos(dir) * cfg.speed * speedMult,
-            vy: Math.sin(dir) * cfg.speed * speedMult,
-            hp, dmg,
+            vx: Math.cos(dir) * cfg.speed,
+            vy: Math.sin(dir) * cfg.speed,
+            hp: BOT_MAX_HP,
+            dmg: cfg.dmg,
             cd: cfg.cdMin * 0.6 + Math.random() * cfg.cdSpread,
-            telegraph: 0, burstLeft: 0
+            telegraph: 0
           };
         });
       }
@@ -585,9 +578,7 @@
         const last = recentBoosts[recentBoosts.length - 1];
         const streak = recentBoosts.length >= 2 && recentBoosts[recentBoosts.length - 2] === last ? 2 : 1;
         const weights = { hp: 0.34, dmg: 0.33, shd: 0.33 };
-        if (last) {
-          weights[last] *= streak === 2 ? 0.25 : 0.6;
-        }
+        if (last) weights[last] *= streak === 2 ? 0.25 : 0.6;
         if (player.hp < MAX_HP * 0.38) weights.hp *= 1.65;
         if (shieldHp <= 0) weights.shd *= 1.25;
         const total = weights.hp + weights.dmg + weights.shd;
@@ -820,13 +811,8 @@
 
         if (active && (mouseDown || firingTouch || padFire)) fire();
 
-        const cfg = ZONES[zone] || ZONES[TOTAL_ZONES];
+        const cfg = ZONES[Math.min(TOTAL_ZONES, Math.max(1, zone))];
         for (const b of bots) {
-          if (b.kind === 'rusher') {
-            const toP = Math.atan2(player.y - b.y, player.x - b.x);
-            b.vx += (Math.cos(toP) * cfg.speed * 1.35 - b.vx) * Math.min(1, dt * 3);
-            b.vy += (Math.sin(toP) * cfg.speed * 1.35 - b.vy) * Math.min(1, dt * 3);
-          }
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bdx = b.x - 400, bdy = b.y - 250, bd = Math.hypot(bdx, bdy) || 0.0001;
           if (bd > ringR - b.r - 6) {
@@ -835,23 +821,12 @@
             const dot = b.vx * bnx + b.vy * bny;
             b.vx -= 2 * dot * bnx; b.vy -= 2 * dot * bny;
           }
-          if (b.burstLeft > 0) {
-            b.burstTimer -= dt;
-            if (b.burstTimer <= 0) {
-              const a = Math.atan2(player.y - b.y, player.x - b.x);
-              shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 315, vy: Math.sin(a) * 315, life: 2.2 });
-              b.burstLeft -= 1;
-              b.burstTimer = 0.14;
-            }
-          } else {
-            b.cd -= dt;
-            b.telegraph = b.cd < 0.28 ? 1 - b.cd / 0.28 : 0;
-            if (b.cd <= 0) {
-              b.cd = cfg.cdMin + Math.random() * cfg.cdSpread;
-              const a = Math.atan2(player.y - b.y, player.x - b.x);
-              shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, life: 2.2 });
-              if (b.kind === 'burst') { b.burstLeft = 1; b.burstTimer = 0.14; }
-            }
+          b.cd -= dt;
+          b.telegraph = b.cd < 0.28 ? 1 - b.cd / 0.28 : 0;
+          if (b.cd <= 0) {
+            b.cd = cfg.cdMin + Math.random() * cfg.cdSpread;
+            const a = Math.atan2(player.y - b.y, player.x - b.x);
+            shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, life: 2.2 });
           }
         }
 
@@ -868,7 +843,7 @@
               if (Math.hypot(s.x - b.x, s.y - b.y) < b.r + 5) {
                 b.hp -= s.dmg; burst(s.x, s.y, s.boosted ? '#fbbf24' : '#facc15', s.boosted ? 10 : 7); tone(820, 0.04, 'sine', 0.05);
                 if (b.hp <= 0) {
-                  bots.splice(i, 1); elims += 1; score += b.kind === 'tank' ? 250 : 150; scoreEl.textContent = score; shake = 6;
+                  bots.splice(i, 1); elims += 1; score += 150; scoreEl.textContent = score; shake = 6;
                   burst(b.x, b.y, '#34d399', 14);
                 }
                 return false;
@@ -891,7 +866,10 @@
           stats.zoneBests[zone] = Math.max(stats.zoneBests[zone] || 0, score);
           saveStats();
           if (zone >= TOTAL_ZONES) return endDrop(`All ${TOTAL_ZONES} zones cleared — 8-min reset complete`);
-          zone += 1; spawnZone(zone); tone(740, 0.14, 'triangle', 0.07);
+          zone += 1;
+          zoneEl.textContent = `${zone}/${TOTAL_ZONES}`;
+          spawnZone(zone);
+          tone(740, 0.14, 'triangle', 0.07);
         }
       }
 
@@ -924,7 +902,7 @@
         }
         for (const b of bots) {
           ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          ctx.fillStyle = b.kind === 'tank' ? '#e11d48' : b.kind === 'rusher' ? '#f97316' : b.kind === 'burst' ? '#c084fc' : '#fb7185';
+          ctx.fillStyle = '#fb7185';
           ctx.fill();
           if (b.telegraph > 0.15) {
             ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 5, 0, Math.PI * 2);
