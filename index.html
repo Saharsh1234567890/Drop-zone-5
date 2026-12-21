@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — 5-Min Tactical Refresher</title>
+  <title>Drop Zone 5 — 8-Min Tactical Refresher</title>
   <style>
     :root {
       --bg: #070b14;
@@ -43,25 +43,27 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-variant-numeric: tabular-nums;
     }
     .pill {
       background: rgba(255, 255, 255, 0.08);
-      padding: 5px 10px;
+      padding: 4px 9px;
       border-radius: 999px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .pill.best { border: 1px solid rgba(250, 204, 21, 0.4); color: #fde68a; }
     .pill.score { border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; }
     .pill.pad { border: 1px solid rgba(148, 163, 184, 0.3); color: var(--muted); }
     .pill.pad.on { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
     .pill.mode.build { border: 1px solid rgba(250, 204, 21, 0.7); color: #fef08a; background: rgba(250, 204, 21, 0.14); }
+    .pill.gun.boosted { border: 1px solid rgba(251, 191, 36, 0.75); color: #fde047; background: rgba(251, 191, 36, 0.16); }
+    .pill.shd.active { border: 1px solid rgba(96, 165, 250, 0.8); color: #bfdbfe; background: rgba(59, 130, 246, 0.2); }
     .hp-bar {
-      width: 140px;
-      height: 15px;
+      width: 110px;
+      height: 13px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
@@ -90,17 +92,19 @@
       cursor: crosshair;
       touch-action: none;
     }
-    .reset-overlay {
+    .reset-overlay, .pause-overlay {
       position: absolute;
       inset: 0;
       background: rgba(5, 8, 17, 0.78);
       display: none;
       align-items: center;
       justify-content: center;
+      flex-direction: column;
+      gap: 8px;
       z-index: 6;
       cursor: pointer;
     }
-    .reset-overlay.show { display: flex; }
+    .reset-overlay.show, .pause-overlay.show { display: flex; }
     .reset-word {
       font-size: clamp(48px, 12vw, 88px);
       font-weight: 900;
@@ -109,6 +113,7 @@
       text-transform: uppercase;
       text-shadow: 0 8px 32px rgba(56, 189, 248, 0.45);
     }
+    .pause-sub { font-size: 13px; color: var(--muted); }
     .touch-stick {
       position: absolute;
       bottom: 14px;
@@ -140,19 +145,20 @@
       bottom: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       z-index: 3;
     }
     .pad-btn {
       width: 74px;
-      height: 50px;
-      border-radius: 14px;
-      font-size: 12px;
+      height: 42px;
+      border-radius: 12px;
+      font-size: 11px;
       font-weight: 700;
       touch-action: none;
     }
     .pad-fire { background: rgba(250, 204, 21, 0.25); border: 1px solid rgba(250, 204, 21, 0.75); color: #fef08a; }
     .pad-wall { background: rgba(34, 211, 238, 0.24); border: 1px solid rgba(34, 211, 238, 0.75); color: #a5f3fc; }
+    .pad-box { background: rgba(96, 165, 250, 0.24); border: 1px solid rgba(96, 165, 250, 0.75); color: #dbeafe; }
     .bar {
       display: flex;
       flex-wrap: wrap;
@@ -167,9 +173,9 @@
       background: rgba(255, 255, 255, 0.1);
       color: var(--text);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 9px 14px;
+      padding: 8px 13px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       cursor: pointer;
       touch-action: manipulation;
     }
@@ -198,27 +204,29 @@
     .keys { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.45; }
     @media (max-width: 560px) {
       .arena { aspect-ratio: 4 / 3; }
-      .hp-bar { width: 108px; height: 13px; }
+      .hp-bar { width: 88px; height: 12px; }
       .touch-stick { width: 90px; height: 90px; bottom: 10px; }
       .touch-stick.move { left: 10px; }
       .touch-stick.aim { right: 84px; }
       .touch-knob { width: 35px; height: 35px; }
-      .pad-btn { width: 66px; height: 42px; }
+      .pad-btn { width: 66px; height: 38px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
-      <div class="pill">Clock: <strong id="clock">05:00</strong></div>
-      <div class="pill">Zone: <strong id="zone">1/3</strong></div>
+      <div class="pill">Clock: <strong id="clock">08:00</strong></div>
+      <div class="pill">Zone: <strong id="zone">1/5</strong></div>
       <div class="pill" aria-label="Health bar">
-        <span>Health</span>
+        <span>HP</span>
         <span class="hp-bar"><span class="hp-fill" id="hpFill"></span></span>
       </div>
+      <div class="pill shd" id="shdStatus">SHD: 0</div>
+      <div class="pill gun" id="gunStatus">Gun: Base</div>
       <div class="pill">Builds: <strong id="builds">3</strong></div>
       <div class="pill mode" id="modeStatus">Combat</div>
-      <div class="pill best">High Score: <strong id="best">0</strong></div>
+      <div class="pill best">Best: <strong id="best">0</strong></div>
       <div class="pill score">Score: <strong id="score">0</strong></div>
       <div class="pill">Elims: <strong id="elims">0</strong></div>
       <div class="pill pad" id="padStatus">Pad: Off</div>
@@ -226,30 +234,39 @@
 
     <div class="arena">
       <canvas id="c" width="800" height="500"></canvas>
+      <div class="pause-overlay" id="pauseOverlay" role="button" tabindex="0" aria-label="Resume">
+        <span class="reset-word">Paused</span>
+        <span class="pause-sub">Tap, press P, or hit View on Xbox to resume</span>
+      </div>
       <div class="reset-overlay" id="resetOverlay" role="button" tabindex="0" aria-label="Reset">
         <span class="reset-word">Reset</span>
       </div>
       <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
       <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick"><div class="touch-knob" id="aimKnob"></div></div>
       <div class="touch-actions">
+        <button type="button" class="pad-btn pad-box" id="boxBtn">BOX</button>
         <button type="button" class="pad-btn pad-wall" id="wallBtn">WALL</button>
         <button type="button" class="pad-btn pad-fire" id="fireBtn">FIRE</button>
       </div>
     </div>
 
     <div class="bar">
-      <button type="button" class="primary" id="startBtn">Drop In (5-Min Cap)</button>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="primary" id="startBtn">Drop In (8-Min Cap)</button>
+        <button type="button" id="pauseBtn">Pause</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" id="soundBtn">SFX: On</button>
         <button type="button" id="exportBtn">Export JSON</button>
+        <button type="button" id="clearBtn">Clear Stats</button>
       </div>
     </div>
 
     <div class="lock" id="lockCard"></div>
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Xbox (Builder Pro):</strong> L-Stick move · L3 sprint · R-Stick aim/view · <strong>B</strong> build mode · <strong>RT</strong> fire/place wall · <strong>RB</strong> quick wall · <strong>Menu</strong> start<br>
-      <strong>Touch:</strong> left stick move · right stick aim · <strong>FIRE/WALL</strong> · <strong>Desktop:</strong> WASD + Mouse + Shift/Space
+      <strong>Xbox (Builder Pro):</strong> L-Stick move · L3 sprint · R-Stick aim · <strong>B</strong> build · <strong>RT</strong> fire/wall · <strong>RB</strong> wall · <strong>LB</strong> box · <strong>View</strong> pause · <strong>Menu</strong> start<br>
+      <strong>Desktop:</strong> WASD + Mouse · <strong>Shift/Space</strong> wall · <strong>E</strong> box · <strong>P</strong> pause
     </div>
   </div>
 
@@ -262,26 +279,36 @@
       }
       window.addEventListener('error', (e) => showErr(e.message || 'Script error'));
 
-      const CAP_MS = 5 * 60 * 1000;
-      const STORAGE = 'drop_zone_5_v1';
-      const MAX_HP = 100;
+      const CAP_MS = 8 * 60 * 1000;
+      const TOTAL_ZONES = 5;
+      const STORAGE = 'drop_zone_5_v2';
+      const MAX_HP = 130;
+      const MAX_SHD = 45;
+      const SHD_DURATION = 8;
       const PLAYER_PELLET_DMG = 14;
-      const BOT_MAX_HP = 60;
+      const DMG_BOOST_BONUS = 8;
+      const DMG_BOOST_DURATION = 12;
       const WALL_MAX_HP = 70;
-      const BOOST_HP = 30;
+      const BOOST_HP = 40;
+      const INVULN_SEC = 0.35;
       const REBOUND_SPEED = 420;
       const ZONES = {
-        1: { bots: 3, dmg: 9,  cdMin: 1.35, cdSpread: 0.95, speed: 115 },
-        2: { bots: 5, dmg: 12, cdMin: 1.15, cdSpread: 0.80, speed: 138 },
-        3: { bots: 7, dmg: 15, cdMin: 0.95, cdSpread: 0.65, speed: 160 }
+        1: { bots: 3,  dmg: 9,  cdMin: 1.35, cdSpread: 0.95, speed: 115 },
+        2: { bots: 5,  dmg: 12, cdMin: 1.15, cdSpread: 0.80, speed: 138 },
+        3: { bots: 7,  dmg: 15, cdMin: 0.95, cdSpread: 0.65, speed: 160 },
+        4: { bots: 9,  dmg: 17, cdMin: 0.82, cdSpread: 0.55, speed: 180 },
+        5: { bots: 11, dmg: 20, cdMin: 0.72, cdSpread: 0.48, speed: 200 }
       };
 
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
+      const pauseOverlay = document.getElementById('pauseOverlay');
       const resetOverlay = document.getElementById('resetOverlay');
       const clockEl = document.getElementById('clock');
       const zoneEl = document.getElementById('zone');
       const hpFillEl = document.getElementById('hpFill');
+      const shdStatusEl = document.getElementById('shdStatus');
+      const gunStatusEl = document.getElementById('gunStatus');
       const buildsEl = document.getElementById('builds');
       const modeStatusEl = document.getElementById('modeStatus');
       const bestEl = document.getElementById('best');
@@ -289,29 +316,42 @@
       const elimsEl = document.getElementById('elims');
       const padStatusEl = document.getElementById('padStatus');
       const startBtn = document.getElementById('startBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
       const soundBtn = document.getElementById('soundBtn');
       const exportBtn = document.getElementById('exportBtn');
+      const clearBtn = document.getElementById('clearBtn');
       const lockCard = document.getElementById('lockCard');
       const moveStick = document.getElementById('moveStick');
       const moveKnob = document.getElementById('moveKnob');
       const aimStick = document.getElementById('aimStick');
       const aimKnob = document.getElementById('aimKnob');
+      const boxBtn = document.getElementById('boxBtn');
       const wallBtn = document.getElementById('wallBtn');
       const fireBtn = document.getElementById('fireBtn');
 
-      let stats = { best: 0, drops: 0, totalElims: 0 };
+      let stats = { best: 0, drops: 0, totalElims: 0, zoneBests: {}, recentBoosts: [] };
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}');
-        stats = { best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0 };
+        stats = {
+          best: +saved.best || 0,
+          drops: +saved.drops || 0,
+          totalElims: +saved.totalElims || 0,
+          zoneBests: saved.zoneBests && typeof saved.zoneBests === 'object' ? saved.zoneBests : {},
+          recentBoosts: Array.isArray(saved.recentBoosts) ? saved.recentBoosts.slice(-3) : []
+        };
       } catch (_) {}
       bestEl.textContent = stats.best;
 
       let audio = null;
       let sfxOn = true;
       let active = false;
+      let paused = false;
+      let pausedAccumMs = 0;
+      let pauseStartedTs = 0;
       let rafId = 0;
       let startTs = 0;
       let prevTs = 0;
+      let clearArmed = false;
       const keys = {};
       let moveVec = { x: 0, y: 0 };
       let aimVec = { x: 0, y: 0 };
@@ -323,10 +363,16 @@
       let mouseDown = false;
       let buildMode = false;
       let sprintTimer = 0;
+      let dmgBoostTimer = 0;
+      let shieldHp = 0;
+      let shieldTimer = 0;
+      let invulnTimer = 0;
       let padFire = false;
       let padBuildPrev = false;
       let padQuickWallPrev = false;
+      let padBoxPrev = false;
       let padSprintPrev = false;
+      let padPausePrev = false;
       let padStartPrev = false;
       let aimAngle = 0;
       let viewOffset = { x: 0, y: 0 };
@@ -334,10 +380,23 @@
       let zone = 1, elims = 0, score = 0, ringR = 235, ringPulse = 0, shake = 0;
       let bots = [], shots = [], walls = [], sparks = [];
       let boost = null, nextBoostIn = 10;
+      let recentBoosts = stats.recentBoosts.slice();
+      let activePad = null;
 
       function saveStats() {
+        stats.recentBoosts = recentBoosts.slice(-3);
         try { localStorage.setItem(STORAGE, JSON.stringify(stats)); } catch (_) {}
         bestEl.textContent = stats.best;
+      }
+
+      function rumble(weak, strong, ms) {
+        try {
+          if (activePad && activePad.vibrationActuator && activePad.vibrationActuator.playEffect) {
+            activePad.vibrationActuator.playEffect('dual-rumble', {
+              duration: ms || 80, weakMagnitude: weak || 0.2, strongMagnitude: strong || 0.35
+            }).catch(() => {});
+          }
+        } catch (_) {}
       }
 
       function tone(freq, dur, type, vol) {
@@ -363,18 +422,50 @@
       }
 
       function setPadHud(connected) {
-        if (connected) {
-          padStatusEl.textContent = 'Pad: Ready';
-          padStatusEl.classList.add('on');
-        } else {
-          padStatusEl.textContent = 'Pad: Off';
-          padStatusEl.classList.remove('on');
-        }
+        padStatusEl.textContent = connected ? 'Pad: Ready' : 'Pad: Off';
+        padStatusEl.classList.toggle('on', Boolean(connected));
       }
 
       function syncModeHud() {
         modeStatusEl.textContent = buildMode ? 'Build Mode' : 'Combat';
         modeStatusEl.classList.toggle('build', buildMode);
+      }
+
+      function syncGunHud() {
+        if (dmgBoostTimer > 0) {
+          gunStatusEl.textContent = `Gun: +DMG (${Math.ceil(dmgBoostTimer)}s)`;
+          gunStatusEl.classList.add('boosted');
+        } else {
+          gunStatusEl.textContent = 'Gun: Base';
+          gunStatusEl.classList.remove('boosted');
+        }
+      }
+
+      function syncShdHud() {
+        if (shieldHp > 0) {
+          shdStatusEl.textContent = `SHD: ${Math.ceil(shieldHp)} (${Math.ceil(shieldTimer)}s)`;
+          shdStatusEl.classList.add('active');
+        } else {
+          shdStatusEl.textContent = 'SHD: 0';
+          shdStatusEl.classList.remove('active');
+        }
+      }
+
+      function togglePause() {
+        if (!active) return;
+        paused = !paused;
+        if (paused) {
+          pauseStartedTs = performance.now();
+          pauseOverlay.classList.add('show');
+          pauseBtn.textContent = 'Resume';
+          firingTouch = false; mouseDown = false; padFire = false;
+        } else {
+          pausedAccumMs += performance.now() - pauseStartedTs;
+          prevTs = performance.now();
+          pauseOverlay.classList.remove('show');
+          pauseBtn.textContent = 'Pause';
+          rafId = requestAnimationFrame(loop);
+        }
       }
 
       function pollGamepad() {
@@ -383,15 +474,14 @@
         for (let i = 0; i < pads.length; i++) {
           if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
         }
+        activePad = gp;
         setPadHud(Boolean(gp));
         if (!gp) {
           padMoveVec.x = 0; padMoveVec.y = 0;
           padAimVec.x = 0; padAimVec.y = 0;
           padFire = false;
-          padBuildPrev = false;
-          padQuickWallPrev = false;
-          padSprintPrev = false;
-          padStartPrev = false;
+          padBuildPrev = false; padQuickWallPrev = false; padBoxPrev = false;
+          padSprintPrev = false; padPausePrev = false; padStartPrev = false;
           return;
         }
 
@@ -400,11 +490,15 @@
         padAimVec.x = deadzone(gp.axes[2] ?? 0);
         padAimVec.y = deadzone(gp.axes[3] ?? 0);
 
+        const viewPressed = Boolean(gp.buttons[8] && gp.buttons[8].pressed);
+        if (viewPressed && !padPausePrev && active) togglePause();
+        padPausePrev = viewPressed;
+
         const rtVal = gp.buttons[7] ? gp.buttons[7].value : 0;
         const rtPressed = Boolean((gp.buttons[7] && gp.buttons[7].pressed) || rtVal > 0.35);
 
         const bPressed = Boolean(gp.buttons[1] && gp.buttons[1].pressed);
-        if (bPressed && !padBuildPrev && active) {
+        if (bPressed && !padBuildPrev && active && !paused) {
           buildMode = !buildMode;
           syncModeHud();
           tone(buildMode ? 310 : 540, 0.06, 'sine', 0.05);
@@ -412,21 +506,31 @@
         padBuildPrev = bPressed;
 
         const rbPressed = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
-        if (rbPressed && !padQuickWallPrev && active) {
+        if (rbPressed && !padQuickWallPrev && active && !paused) {
           placeWall();
           buildMode = false;
           syncModeHud();
         }
         padQuickWallPrev = rbPressed;
 
+        const lbPressed = Boolean(gp.buttons[4] && gp.buttons[4].pressed);
+        if (lbPressed && !padBoxPrev && active && !paused) {
+          placeBox();
+          buildMode = false;
+          syncModeHud();
+        }
+        padBoxPrev = lbPressed;
+
         const l3Pressed = Boolean(gp.buttons[10] && gp.buttons[10].pressed);
-        if (l3Pressed && !padSprintPrev && active) {
+        if (l3Pressed && !padSprintPrev && active && !paused) {
           sprintTimer = 0.65;
           tone(620, 0.05, 'triangle', 0.04);
         }
         padSprintPrev = l3Pressed;
 
-        if (buildMode) {
+        if (paused) {
+          padFire = false;
+        } else if (buildMode) {
           padFire = false;
           if (rtPressed && active) placeWall();
         } else {
@@ -445,49 +549,81 @@
         hpFillEl.style.width = `${Math.max(0, Math.min(100, (player.hp / MAX_HP) * 100))}%`;
       }
 
+      function botArchetype(i, z) {
+        if (z >= 4 && i % 4 === 0) return 'tank';
+        if (i % 3 === 1) return 'rusher';
+        if (i % 3 === 2) return 'burst';
+        return 'standard';
+      }
+
       function spawnZone(z) {
-        const cfg = ZONES[z] || ZONES[3];
-        ringR = 235 - (z - 1) * 20;
+        const cfg = ZONES[z] || ZONES[TOTAL_ZONES];
+        ringR = Math.max(195, 235 - (z - 1) * 10);
         player.builds = Math.min(3, player.builds + 2);
         const cx = 400, cy = 250;
         bots = Array.from({ length: cfg.bots }, (_, i) => {
+          const kind = botArchetype(i, z);
           const ang = (i / cfg.bots) * Math.PI * 2 + 0.4;
           const dir = Math.random() * Math.PI * 2;
+          const speedMult = kind === 'rusher' ? 1.35 : kind === 'tank' ? 0.72 : 1;
+          const hp = kind === 'tank' ? 115 : kind === 'rusher' ? 48 : 60;
+          const dmg = kind === 'tank' ? cfg.dmg + 4 : kind === 'burst' ? Math.max(6, Math.round(cfg.dmg * 0.72)) : cfg.dmg;
           return {
+            kind, r: kind === 'tank' ? 20 : kind === 'rusher' ? 13 : 15,
             x: cx + Math.cos(ang) * ringR * 0.56,
             y: cy + Math.sin(ang) * ringR * 0.56,
-            vx: Math.cos(dir) * cfg.speed,
-            vy: Math.sin(dir) * cfg.speed,
-            hp: BOT_MAX_HP,
-            dmg: cfg.dmg,
-            cd: cfg.cdMin * 0.6 + Math.random() * cfg.cdSpread
+            vx: Math.cos(dir) * cfg.speed * speedMult,
+            vy: Math.sin(dir) * cfg.speed * speedMult,
+            hp, dmg,
+            cd: cfg.cdMin * 0.6 + Math.random() * cfg.cdSpread,
+            telegraph: 0, burstLeft: 0
           };
         });
+      }
+
+      function pickBoostKind() {
+        const last = recentBoosts[recentBoosts.length - 1];
+        const streak = recentBoosts.length >= 2 && recentBoosts[recentBoosts.length - 2] === last ? 2 : 1;
+        const weights = { hp: 0.34, dmg: 0.33, shd: 0.33 };
+        if (last) {
+          weights[last] *= streak === 2 ? 0.25 : 0.6;
+        }
+        if (player.hp < MAX_HP * 0.38) weights.hp *= 1.65;
+        if (shieldHp <= 0) weights.shd *= 1.25;
+        const total = weights.hp + weights.dmg + weights.shd;
+        const r = Math.random() * total;
+        const kind = r < weights.hp ? 'hp' : r < weights.hp + weights.dmg ? 'dmg' : 'shd';
+        recentBoosts = [...recentBoosts.slice(-2), kind];
+        return kind;
       }
 
       function spawnBoost() {
         const ang = Math.random() * Math.PI * 2;
         const dist = Math.random() * ringR * 0.65;
-        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 13, ttl: 14 };
+        const kind = pickBoostKind();
+        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 14, ttl: 14, kind };
       }
 
       function resetToStart() {
-        active = false;
+        active = false; paused = false; pausedAccumMs = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         firingTouch = false; mouseDown = false; padFire = false;
-        buildMode = false; sprintTimer = 0; syncModeHud();
+        buildMode = false; sprintTimer = 0; dmgBoostTimer = 0; shieldHp = 0; shieldTimer = 0; invulnTimer = 0;
+        syncModeHud(); syncGunHud(); syncShdHud();
         zone = 1; elims = 0; score = 0; aimAngle = 0;
         viewOffset = { x: 0, y: 0 };
         shots = []; walls = []; sparks = [];
         boost = null; nextBoostIn = 8 + Math.random() * 8;
         ringPulse = 0; shake = 0;
         player = { x: 290, y: 250, vx: 0, vy: 0, r: 14, hp: MAX_HP, builds: 3, fireCd: 0, bounceCd: 0 };
-        clockEl.textContent = '05:00';
-        zoneEl.textContent = '1/3';
+        clockEl.textContent = '08:00';
+        zoneEl.textContent = `1/${TOTAL_ZONES}`;
         buildsEl.textContent = '3';
         elimsEl.textContent = '0';
         scoreEl.textContent = '0';
-        startBtn.textContent = 'Drop In (5-Min Cap)';
+        startBtn.textContent = 'Drop In (8-Min Cap)';
+        pauseBtn.textContent = 'Pause';
+        pauseOverlay.classList.remove('show');
         resetOverlay.classList.remove('show');
         lockCard.classList.remove('show');
         syncHp();
@@ -500,29 +636,34 @@
         active = true;
         startTs = performance.now();
         prevTs = startTs;
-        startBtn.textContent = 'Drop Active (05:00)';
+        startBtn.textContent = 'Drop Active (08:00)';
         tone(440, 0.12, 'sawtooth', 0.05);
         draw();
         rafId = requestAnimationFrame(loop);
       }
 
       function endDrop(reason) {
-        active = false;
+        active = false; paused = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-        firingTouch = false; mouseDown = false; padFire = false; buildMode = false; syncModeHud();
-        startBtn.textContent = 'Drop In (5-Min Cap)';
+        firingTouch = false; mouseDown = false; padFire = false;
+        buildMode = false; dmgBoostTimer = 0; shieldHp = 0; shieldTimer = 0;
+        syncModeHud(); syncGunHud(); syncShdHud();
+        pauseOverlay.classList.remove('show');
+        pauseBtn.textContent = 'Pause';
+        startBtn.textContent = 'Drop In (8-Min Cap)';
         stats.drops += 1;
         stats.totalElims += elims;
         if (score > stats.best) stats.best = score;
+        stats.zoneBests[zone] = Math.max(stats.zoneBests[zone] || 0, score);
         saveStats();
         tone(660, 0.2, 'sine', 0.07);
-        lockCard.innerHTML = `<strong>${reason}</strong><br>High Score: <strong>${stats.best}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong> · Drops: ${stats.drops}.<br>TV bypassed—grab water and head back to your desk.`;
+        lockCard.innerHTML = `<strong>${reason}</strong><br>Best: <strong>${stats.best}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong> · Drops: ${stats.drops}.<br>TV bypassed—grab water and head back to your desk.`;
         lockCard.classList.add('show');
         resetOverlay.classList.add('show');
       }
 
       function placeWall() {
-        if (!active || player.builds <= 0) return;
+        if (!active || paused || player.builds <= 0) return;
         walls.push({
           x: player.x + Math.cos(aimAngle) * 52,
           y: player.y + Math.sin(aimAngle) * 52,
@@ -533,20 +674,58 @@
         tone(220, 0.07, 'square', 0.05);
       }
 
-      function fire() {
-        if (!active || player.fireCd > 0) return;
-        player.fireCd = 0.24;
-        for (const s of [-0.07, 0, 0.07]) {
-          shots.push({
-            fromPlayer: true, dmg: PLAYER_PELLET_DMG,
-            x: player.x + Math.cos(aimAngle) * 18,
-            y: player.y + Math.sin(aimAngle) * 18,
-            vx: Math.cos(aimAngle + s) * 690,
-            vy: Math.sin(aimAngle + s) * 690,
-            life: 0.75
+      function placeBox() {
+        if (!active || paused || player.builds < 2) return;
+        for (const offset of [-0.55, 0.55]) {
+          const a = aimAngle + offset;
+          walls.push({
+            x: player.x + Math.cos(a) * 50,
+            y: player.y + Math.sin(a) * 50,
+            ang: a, hp: WALL_MAX_HP + 15, life: 10
           });
         }
-        tone(520, 0.05, 'triangle', 0.05);
+        player.builds -= 2;
+        buildsEl.textContent = player.builds;
+        tone(280, 0.09, 'square', 0.05);
+      }
+
+      function fire() {
+        if (!active || paused || player.fireCd > 0) return;
+        const boosted = dmgBoostTimer > 0;
+        player.fireCd = boosted ? 0.19 : 0.24;
+        const dmg = PLAYER_PELLET_DMG + (boosted ? DMG_BOOST_BONUS : 0);
+        for (const s of [-0.07, 0, 0.07]) {
+          shots.push({
+            fromPlayer: true, dmg, boosted,
+            x: player.x + Math.cos(aimAngle) * 18,
+            y: player.y + Math.sin(aimAngle) * 18,
+            vx: Math.cos(aimAngle + s) * (boosted ? 760 : 690),
+            vy: Math.sin(aimAngle + s) * (boosted ? 760 : 690),
+            life: 0.78
+          });
+        }
+        tone(boosted ? 640 : 520, 0.05, 'triangle', 0.05);
+      }
+
+      function applyPlayerDamage(dmg) {
+        if (invulnTimer > 0) return;
+        invulnTimer = INVULN_SEC;
+        let rem = dmg;
+        if (shieldHp > 0) {
+          const absorbed = Math.min(shieldHp, rem);
+          shieldHp -= absorbed;
+          rem -= absorbed;
+          if (shieldHp <= 0) shieldTimer = 0;
+          syncShdHud();
+        }
+        if (rem > 0) {
+          player.hp = Math.max(0, player.hp - rem);
+          syncHp();
+        }
+        shake = 7;
+        rumble(0.25, 0.45, 90);
+        burst(player.x, player.y, '#fb7185', 8);
+        tone(150, 0.09, 'sawtooth', 0.06);
       }
 
       function burst(x, y, color, n) {
@@ -559,9 +738,20 @@
 
       function step(dt) {
         pollGamepad();
+        if (paused) return;
         sprintTimer = Math.max(0, sprintTimer - dt);
-        const speed = sprintTimer > 0 ? 355 : 250;
+        invulnTimer = Math.max(0, invulnTimer - dt);
 
+        const prevDmg = dmgBoostTimer;
+        dmgBoostTimer = Math.max(0, dmgBoostTimer - dt);
+        if (Math.ceil(dmgBoostTimer) !== Math.ceil(prevDmg)) syncGunHud();
+
+        const prevShd = shieldTimer;
+        shieldTimer = Math.max(0, shieldTimer - dt);
+        if (shieldTimer <= 0 && shieldHp > 0) shieldHp = 0;
+        if (Math.ceil(shieldTimer) !== Math.ceil(prevShd) || shieldHp === 0) syncShdHud();
+
+        const speed = sprintTimer > 0 ? 355 : 250;
         let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + moveVec.x + padMoveVec.x;
         let my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + moveVec.y + padMoveVec.y;
         const mag = Math.hypot(mx, my);
@@ -591,23 +781,35 @@
 
         if (!boost) {
           nextBoostIn -= dt;
-          if (nextBoostIn <= 0) { spawnBoost(); nextBoostIn = 9 + Math.random() * 11; }
+          if (nextBoostIn <= 0) { spawnBoost(); nextBoostIn = 8.5 + Math.random() * 10.5; }
         } else {
           boost.ttl -= dt;
           if (boost.ttl <= 0) boost = null;
           else if (Math.hypot(player.x - boost.x, player.y - boost.y) < player.r + boost.r + 4) {
-            player.hp = Math.min(MAX_HP, player.hp + BOOST_HP);
-            syncHp();
-            burst(boost.x, boost.y, '#4ade80', 16);
-            tone(760, 0.14, 'sine', 0.08);
+            if (boost.kind === 'dmg') {
+              dmgBoostTimer = DMG_BOOST_DURATION;
+              syncGunHud();
+              burst(boost.x, boost.y, '#fbbf24', 18);
+              tone(880, 0.14, 'sawtooth', 0.06);
+            } else if (boost.kind === 'shd') {
+              shieldHp = MAX_SHD;
+              shieldTimer = SHD_DURATION;
+              syncShdHud();
+              burst(boost.x, boost.y, '#60a5fa', 18);
+              tone(690, 0.14, 'sine', 0.07);
+            } else {
+              player.hp = Math.min(MAX_HP, player.hp + BOOST_HP);
+              syncHp();
+              burst(boost.x, boost.y, '#4ade80', 16);
+              tone(760, 0.14, 'sine', 0.08);
+            }
             boost = null;
           }
         }
 
         const ax = Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(padAimVec.x, padAimVec.y) ? aimVec.x : padAimVec.x;
         const ay = Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(padAimVec.x, padAimVec.y) ? aimVec.y : padAimVec.y;
-        const aimMag = Math.hypot(ax, ay);
-        if (aimMag > 0.14) {
+        if (Math.hypot(ax, ay) > 0.14) {
           aimAngle = Math.atan2(ay, ax);
           viewOffset.x += (ax * 120 - viewOffset.x) * Math.min(1, dt * 8);
           viewOffset.y += (ay * 85 - viewOffset.y) * Math.min(1, dt * 8);
@@ -618,21 +820,38 @@
 
         if (active && (mouseDown || firingTouch || padFire)) fire();
 
-        const cfg = ZONES[zone] || ZONES[3];
+        const cfg = ZONES[zone] || ZONES[TOTAL_ZONES];
         for (const b of bots) {
+          if (b.kind === 'rusher') {
+            const toP = Math.atan2(player.y - b.y, player.x - b.x);
+            b.vx += (Math.cos(toP) * cfg.speed * 1.35 - b.vx) * Math.min(1, dt * 3);
+            b.vy += (Math.sin(toP) * cfg.speed * 1.35 - b.vy) * Math.min(1, dt * 3);
+          }
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bdx = b.x - 400, bdy = b.y - 250, bd = Math.hypot(bdx, bdy) || 0.0001;
-          if (bd > ringR - 22) {
+          if (bd > ringR - b.r - 6) {
             const bnx = bdx / bd, bny = bdy / bd;
-            b.x = 400 + bnx * (ringR - 24); b.y = 250 + bny * (ringR - 24);
+            b.x = 400 + bnx * (ringR - b.r - 8); b.y = 250 + bny * (ringR - b.r - 8);
             const dot = b.vx * bnx + b.vy * bny;
             b.vx -= 2 * dot * bnx; b.vy -= 2 * dot * bny;
           }
-          b.cd -= dt;
-          if (b.cd <= 0) {
-            b.cd = cfg.cdMin + Math.random() * cfg.cdSpread;
-            const a = Math.atan2(player.y - b.y, player.x - b.x);
-            shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, life: 2.2 });
+          if (b.burstLeft > 0) {
+            b.burstTimer -= dt;
+            if (b.burstTimer <= 0) {
+              const a = Math.atan2(player.y - b.y, player.x - b.x);
+              shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 315, vy: Math.sin(a) * 315, life: 2.2 });
+              b.burstLeft -= 1;
+              b.burstTimer = 0.14;
+            }
+          } else {
+            b.cd -= dt;
+            b.telegraph = b.cd < 0.28 ? 1 - b.cd / 0.28 : 0;
+            if (b.cd <= 0) {
+              b.cd = cfg.cdMin + Math.random() * cfg.cdSpread;
+              const a = Math.atan2(player.y - b.y, player.x - b.x);
+              shots.push({ fromPlayer: false, dmg: b.dmg, x: b.x, y: b.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, life: 2.2 });
+              if (b.kind === 'burst') { b.burstLeft = 1; b.burstTimer = 0.14; }
+            }
           }
         }
 
@@ -646,18 +865,17 @@
           if (s.fromPlayer) {
             for (let i = bots.length - 1; i >= 0; i--) {
               const b = bots[i];
-              if (Math.hypot(s.x - b.x, s.y - b.y) < 20) {
-                b.hp -= s.dmg; burst(s.x, s.y, '#facc15', 7); tone(820, 0.04, 'sine', 0.05);
+              if (Math.hypot(s.x - b.x, s.y - b.y) < b.r + 5) {
+                b.hp -= s.dmg; burst(s.x, s.y, s.boosted ? '#fbbf24' : '#facc15', s.boosted ? 10 : 7); tone(820, 0.04, 'sine', 0.05);
                 if (b.hp <= 0) {
-                  bots.splice(i, 1); elims += 1; score += 150; scoreEl.textContent = score; shake = 6;
+                  bots.splice(i, 1); elims += 1; score += b.kind === 'tank' ? 250 : 150; scoreEl.textContent = score; shake = 6;
                   burst(b.x, b.y, '#34d399', 14);
                 }
                 return false;
               }
             }
           } else if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) {
-            player.hp = Math.max(0, player.hp - s.dmg); syncHp(); shake = 7;
-            burst(s.x, s.y, '#fb7185', 8); tone(150, 0.09, 'sawtooth', 0.06);
+            applyPlayerDamage(s.dmg);
             return false;
           }
           return true;
@@ -670,7 +888,9 @@
         if (player.hp <= 0) return endDrop('Health depleted — break locked');
         if (bots.length === 0) {
           score += 300; scoreEl.textContent = score;
-          if (zone >= 3) return endDrop('All 3 zones cleared — 5-min reset complete');
+          stats.zoneBests[zone] = Math.max(stats.zoneBests[zone] || 0, score);
+          saveStats();
+          if (zone >= TOTAL_ZONES) return endDrop(`All ${TOTAL_ZONES} zones cleared — 8-min reset complete`);
           zone += 1; spawnZone(zone); tone(740, 0.14, 'triangle', 0.07);
         }
       }
@@ -687,48 +907,75 @@
         ctx.lineWidth = 5 + ringPulse * 6; ctx.stroke();
 
         if (boost) {
+          const palette = boost.kind === 'dmg'
+            ? { fill: '#f59e0b', stroke: '#fef08a', text: '#291500', label: 'DMG' }
+            : boost.kind === 'shd'
+              ? { fill: '#3b82f6', stroke: '#bfdbfe', text: '#eff6ff', label: 'SHD' }
+              : { fill: '#22c55e', stroke: '#bbf7d0', text: '#052e16', label: '+HP' };
           ctx.beginPath(); ctx.arc(boost.x, boost.y, boost.r, 0, Math.PI * 2);
-          ctx.fillStyle = '#22c55e'; ctx.fill(); ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 2.5; ctx.stroke();
-          ctx.fillStyle = '#052e16'; ctx.font = '800 13px system-ui, sans-serif';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+HP', boost.x, boost.y + 0.5);
+          ctx.fillStyle = palette.fill; ctx.fill(); ctx.strokeStyle = palette.stroke; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.fillStyle = palette.text; ctx.font = '800 10.5px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(palette.label, boost.x, boost.y + 0.5);
         }
         for (const w of walls) {
           ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.ang + Math.PI / 2);
           ctx.fillStyle = 'rgba(34, 211, 238, 0.35)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2;
           ctx.fillRect(-26, -6, 52, 12); ctx.strokeRect(-26, -6, 52, 12); ctx.restore();
         }
-        for (const b of bots) { ctx.beginPath(); ctx.arc(b.x, b.y, 15, 0, Math.PI * 2); ctx.fillStyle = '#fb7185'; ctx.fill(); }
-        ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fillStyle = '#38bdf8'; ctx.fill();
+        for (const b of bots) {
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = b.kind === 'tank' ? '#e11d48' : b.kind === 'rusher' ? '#f97316' : b.kind === 'burst' ? '#c084fc' : '#fb7185';
+          ctx.fill();
+          if (b.telegraph > 0.15) {
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 5, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(254, 240, 138, ${b.telegraph * 0.85})`; ctx.lineWidth = 2; ctx.stroke();
+          }
+        }
+        ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fillStyle = invulnTimer > 0 ? '#bae6fd' : '#38bdf8'; ctx.fill();
+        if (shieldHp > 0) {
+          ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 6, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(96, 165, 250, 0.9)'; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        if (dmgBoostTimer > 0) {
+          ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 3.5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; ctx.lineWidth = 1.8; ctx.stroke();
+        }
         if (buildMode) {
-          ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 7, 0, Math.PI * 2);
+          ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 9, 0, Math.PI * 2);
           ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.stroke();
         }
         ctx.beginPath();
         ctx.moveTo(player.x + Math.cos(aimAngle) * 16, player.y + Math.sin(aimAngle) * 16);
         ctx.lineTo(player.x + Math.cos(aimAngle) * 34, player.y + Math.sin(aimAngle) * 34);
-        ctx.strokeStyle = buildMode ? '#22d3ee' : 'rgba(250, 204, 21, 0.85)'; ctx.lineWidth = 3; ctx.stroke();
-        for (const s of shots) { ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fillStyle = s.fromPlayer ? '#facc15' : '#fda4af'; ctx.fill(); }
+        ctx.strokeStyle = buildMode ? '#22d3ee' : (dmgBoostTimer > 0 ? '#fbbf24' : 'rgba(250, 204, 21, 0.85)');
+        ctx.lineWidth = dmgBoostTimer > 0 ? 4 : 3; ctx.stroke();
+        for (const s of shots) {
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.boosted ? 5.5 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = s.fromPlayer ? (s.boosted ? '#fbbf24' : '#facc15') : '#fda4af'; ctx.fill();
+        }
         for (const p of sparks) { ctx.globalAlpha = Math.max(0, p.life * 2.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
         ctx.globalAlpha = 1;
         ctx.restore(); ctx.restore();
       }
 
       function loop(now) {
-        if (!active) return;
+        if (!active || paused) return;
         const dt = Math.min(0.04, Math.max(0, (now - prevTs) / 1000));
         prevTs = now;
-        const rem = CAP_MS - (now - startTs);
-        if (rem <= 0) return endDrop('5-minute cap reached — break locked');
+        const elapsed = now - startTs - pausedAccumMs;
+        const rem = CAP_MS - elapsed;
+        if (rem <= 0) return endDrop('8-minute cap reached — break locked');
         const sec = Math.max(0, Math.ceil(rem / 1000));
         const mm = String(Math.floor(sec / 60)).padStart(2, '0');
         const ss = String(sec % 60).padStart(2, '0');
         clockEl.textContent = `${mm}:${ss}`;
         startBtn.textContent = `Drop Active (${mm}:${ss})`;
-        zoneEl.textContent = `${zone}/3`;
+        zoneEl.textContent = `${zone}/${TOTAL_ZONES}`;
         buildsEl.textContent = player.builds;
         elimsEl.textContent = elims;
         step(dt);
-        if (active) { draw(); rafId = requestAnimationFrame(loop); }
+        if (active && !paused) { draw(); rafId = requestAnimationFrame(loop); }
       }
 
       function bindStick(stickEl, knobEl, vec, getPid, setPid) {
@@ -758,6 +1005,7 @@
       bindStick(moveStick, moveKnob, moveVec, () => movePid, (id) => { movePid = id; });
       bindStick(aimStick, aimKnob, aimVec, () => aimPid, (id) => { aimPid = id; });
 
+      boxBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); placeBox(); });
       wallBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); placeWall(); });
       fireBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); firingTouch = true; fire(); });
       window.addEventListener('pointerup', () => { firingTouch = false; mouseDown = false; });
@@ -781,6 +1029,8 @@
 
       window.addEventListener('keydown', (e) => {
         keys[e.code] = true;
+        if (e.code === 'KeyP') { e.preventDefault(); togglePause(); }
+        if (e.code === 'KeyE') { e.preventDefault(); placeBox(); }
         if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') { e.preventDefault(); placeWall(); }
       });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -788,12 +1038,14 @@
       window.addEventListener('gamepadconnected', () => setPadHud(true));
       window.addEventListener('gamepaddisconnected', () => setPadHud(false));
 
+      pauseOverlay.addEventListener('click', togglePause);
       resetOverlay.addEventListener('click', resetToStart);
       resetOverlay.addEventListener('keydown', (e) => {
         if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); resetToStart(); }
       });
 
       startBtn.onclick = startDrop;
+      pauseBtn.onclick = togglePause;
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
@@ -802,8 +1054,23 @@
         a.download = 'drop-zone-5-stats.json';
         a.click();
       };
+      clearBtn.onclick = () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearBtn.textContent = 'Confirm Clear';
+          setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500);
+          return;
+        }
+        clearArmed = false;
+        clearBtn.textContent = 'Clear Stats';
+        stats = { best: 0, drops: 0, totalElims: 0, zoneBests: {}, recentBoosts: [] };
+        recentBoosts = [];
+        saveStats();
+      };
 
       syncModeHud();
+      syncGunHud();
+      syncShdHud();
       syncHp();
       spawnZone(1);
       draw();
