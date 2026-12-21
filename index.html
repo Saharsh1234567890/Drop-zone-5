@@ -62,7 +62,7 @@
     .pill.gun.boosted { border: 1px solid rgba(251, 191, 36, 0.75); color: #fde047; background: rgba(251, 191, 36, 0.16); }
     .pill.shd.active { border: 1px solid rgba(96, 165, 250, 0.8); color: #bfdbfe; background: rgba(59, 130, 246, 0.2); }
     .hp-bar {
-      width: 110px;
+      width: 96px;
       height: 13px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.12);
@@ -204,7 +204,7 @@
     .keys { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.45; }
     @media (max-width: 560px) {
       .arena { aspect-ratio: 4 / 3; }
-      .hp-bar { width: 88px; height: 12px; }
+      .hp-bar { width: 64px; height: 12px; }
       .touch-stick { width: 90px; height: 90px; bottom: 10px; }
       .touch-stick.move { left: 10px; }
       .touch-stick.aim { right: 84px; }
@@ -219,7 +219,7 @@
       <div class="pill">Clock: <strong id="clock">08:00</strong></div>
       <div class="pill">Zone: <strong id="zone">1/5</strong></div>
       <div class="pill" aria-label="Health bar">
-        <span>HP</span>
+        <span>HP <strong id="hpText">130/130</strong></span>
         <span class="hp-bar"><span class="hp-fill" id="hpFill"></span></span>
       </div>
       <div class="pill shd" id="shdStatus">SHD: 0</div>
@@ -281,7 +281,7 @@
 
       const CAP_MS = 8 * 60 * 1000;
       const TOTAL_ZONES = 5;
-      const STORAGE = 'drop_zone_5_v6';
+      const STORAGE = 'drop_zone_5_v7';
       const MAX_HP = 130;
       const MAX_SHD = 45;
       const PLAYER_PELLET_DMG = 14;
@@ -310,6 +310,7 @@
       const resetOverlay = document.getElementById('resetOverlay');
       const clockEl = document.getElementById('clock');
       const zoneEl = document.getElementById('zone');
+      const hpTextEl = document.getElementById('hpText');
       const hpFillEl = document.getElementById('hpFill');
       const shdStatusEl = document.getElementById('shdStatus');
       const gunStatusEl = document.getElementById('gunStatus');
@@ -549,7 +550,9 @@
       }
 
       function syncHp() {
+        const cur = Math.max(0, Math.round(player.hp));
         hpFillEl.style.width = `${Math.max(0, Math.min(100, (player.hp / MAX_HP) * 100))}%`;
+        hpTextEl.textContent = `${cur}/${MAX_HP}`;
       }
 
       function spawnZone(z) {
