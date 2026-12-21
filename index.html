@@ -281,13 +281,12 @@
 
       const CAP_MS = 8 * 60 * 1000;
       const TOTAL_ZONES = 5;
-      const STORAGE = 'drop_zone_5_v4';
+      const STORAGE = 'drop_zone_5_v5';
       const MAX_HP = 130;
       const MAX_SHD = 45;
-      const SHD_DURATION = 8;
       const PLAYER_PELLET_DMG = 14;
       const DMG_BOOST_BONUS = 8;
-      const DMG_BOOST_DURATION = 12;
+      const DMG_BOOST_DURATION = 8;
       const BOT_MAX_HP = 60;
       const BOT_RADIUS = 15;
       const WALL_MAX_HP = 70;
@@ -367,7 +366,6 @@
       let sprintTimer = 0;
       let dmgBoostTimer = 0;
       let shieldHp = 0;
-      let shieldTimer = 0;
       let invulnTimer = 0;
       let padFire = false;
       let padBuildPrev = false;
@@ -445,7 +443,7 @@
 
       function syncShdHud() {
         if (shieldHp > 0) {
-          shdStatusEl.textContent = `SHD: ${Math.ceil(shieldHp)} (${Math.ceil(shieldTimer)}s)`;
+          shdStatusEl.textContent = `SHD: ${Math.ceil(shieldHp)}`;
           shdStatusEl.classList.add('active');
         } else {
           shdStatusEl.textContent = 'SHD: 0';
@@ -599,7 +597,7 @@
         active = false; paused = false; pausedAccumMs = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         firingTouch = false; mouseDown = false; padFire = false;
-        buildMode = false; sprintTimer = 0; dmgBoostTimer = 0; shieldHp = 0; shieldTimer = 0; invulnTimer = 0;
+        buildMode = false; sprintTimer = 0; dmgBoostTimer = 0; shieldHp = 0; invulnTimer = 0;
         syncModeHud(); syncGunHud(); syncShdHud();
         zone = 1; elims = 0; score = 0; aimAngle = 0;
         viewOffset = { x: 0, y: 0 };
@@ -637,7 +635,7 @@
         active = false; paused = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         firingTouch = false; mouseDown = false; padFire = false;
-        buildMode = false; dmgBoostTimer = 0; shieldHp = 0; shieldTimer = 0;
+        buildMode = false; dmgBoostTimer = 0; shieldHp = 0;
         syncModeHud(); syncGunHud(); syncShdHud();
         pauseOverlay.classList.remove('show');
         pauseBtn.textContent = 'Pause';
@@ -706,7 +704,6 @@
           const absorbed = Math.min(shieldHp, rem);
           shieldHp -= absorbed;
           rem -= absorbed;
-          if (shieldHp <= 0) shieldTimer = 0;
           syncShdHud();
         }
         if (rem > 0) {
@@ -736,11 +733,6 @@
         const prevDmg = dmgBoostTimer;
         dmgBoostTimer = Math.max(0, dmgBoostTimer - dt);
         if (Math.ceil(dmgBoostTimer) !== Math.ceil(prevDmg)) syncGunHud();
-
-        const prevShd = shieldTimer;
-        shieldTimer = Math.max(0, shieldTimer - dt);
-        if (shieldTimer <= 0 && shieldHp > 0) shieldHp = 0;
-        if (Math.ceil(shieldTimer) !== Math.ceil(prevShd) || shieldHp === 0) syncShdHud();
 
         const speed = sprintTimer > 0 ? 355 : 250;
         let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + moveVec.x + padMoveVec.x;
@@ -784,7 +776,6 @@
               tone(880, 0.14, 'sawtooth', 0.06);
             } else if (boost.kind === 'shd') {
               shieldHp = MAX_SHD;
-              shieldTimer = SHD_DURATION;
               syncShdHud();
               burst(boost.x, boost.y, '#60a5fa', 18);
               tone(690, 0.14, 'sine', 0.07);
