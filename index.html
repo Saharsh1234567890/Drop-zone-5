@@ -10,6 +10,745 @@
       --panel: #101829;
       --text: #f8fafc;
       --muted: #94a3b8;
+      --storm: #a855f7;
+      --cyan: #38bdf8;
+      --hp: #22c55e;
+      --hit: #facc15;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #1d2747, var(--bg) 72%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+      user-select: none;
+      overscroll-behavior: none;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 720px;
+      background: rgba(16, 24, 41, 0.94);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 26px 80px rgba(0,0,0,0.6);
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill {
+      background: rgba(255,255,255,0.07);
+      padding: 5px 10px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill.best {
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      color: #fde68a;
+    }
+    .pill.score {
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+    .hp-bar {
+      position: relative;
+      width: 148px;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.55);
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #22c55e 100%);
+      background-size: 148px 100%;
+      transition: width 0.14s ease-out;
+    }
+    .arena {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #050811;
+      border: 1px solid rgba(255,255,255,0.09);
+      touch-action: none;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .touch-stick {
+      position: absolute;
+      bottom: 14px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.16);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+    .touch-stick.move { left: 14px; }
+    .touch-stick.aim { right: 104px; }
+    .touch-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.55);
+      border: 1px solid rgba(248,250,252,0.7);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+    .touch-stick.aim .touch-knob {
+      background: rgba(250, 204, 21, 0.55);
+    }
+    .touch-actions {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .pad-btn {
+      width: 76px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      display: grid;
+      place-items: center;
+      touch-action: none;
+    }
+    .pad-fire {
+      background: rgba(250, 204, 21, 0.24);
+      border: 1px solid rgba(250, 204, 21, 0.7);
+      color: #fef08a;
+    }
+    .pad-wall {
+      background: rgba(34, 211, 238, 0.22);
+      border: 1px solid rgba(34, 211, 238, 0.7);
+      color: #a5f3fc;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+    }
+    button {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--cyan);
+      color: #04121a;
+      border: none;
+      font-weight: 700;
+    }
+    .lock {
+      margin-top: 12px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      display: none;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .lock.show { display: block; }
+    .keys {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 560px) {
+      .arena { aspect-ratio: 4 / 3; }
+      .hp-bar { width: 112px; height: 14px; }
+      .touch-stick { width: 92px; height: 92px; bottom: 10px; }
+      .touch-stick.move { left: 10px; }
+      .touch-stick.aim { right: 86px; }
+      .touch-knob { width: 36px; height: 36px; }
+      .pad-btn { width: 68px; height: 42px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="pill">Clock: <strong id="clock">05:00</strong></div>
+      <div class="pill">Zone: <strong id="zone">1/3</strong></div>
+      <div class="pill" aria-label="Health bar">
+        <span>Health</span>
+        <span class="hp-bar"><span class="hp-fill" id="hpFill"></span></span>
+      </div>
+      <div class="pill">Builds: <strong id="builds">3</strong></div>
+      <div class="pill best">High Score: <strong id="best">0</strong></div>
+      <div class="pill score">Score: <strong id="score">0</strong></div>
+      <div class="pill">Elims: <strong id="elims">0</strong></div>
+    </div>
+
+    <div class="arena">
+      <canvas id="c" width="800" height="500"></canvas>
+
+      <div class="touch-stick move" id="moveStick" aria-label="Move joystick">
+        <div class="touch-knob" id="moveKnob"></div>
+      </div>
+
+      <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick">
+        <div class="touch-knob" id="aimKnob"></div>
+      </div>
+
+      <div class="touch-actions">
+        <button type="button" class="pad-btn pad-wall" id="wallBtn">WALL</button>
+        <button type="button" class="pad-btn pad-fire" id="fireBtn">FIRE</button>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button type="button" class="primary" id="startBtn">Drop In (5-Min Cap)</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="soundBtn">SFX: On</button>
+        <button type="button" id="exportBtn">Export JSON</button>
+      </div>
+    </div>
+
+    <div class="lock" id="lockCard"></div>
+    <div class="keys">Touch: left stick moves, right stick aims &amp; shifts view, <strong>FIRE</strong> shoots, <strong>WALL</strong> builds · Desktop: <strong>WASD</strong> + <strong>Mouse</strong> + <strong>Shift/Space</strong></div>
+  </div>
+
+  <script>
+    const CAP_MS = 5 * 60 * 1000;
+    const STORAGE = 'drop_zone_5_v1';
+    const MAX_HP = 100;
+
+    const PLAYER_PELLET_DMG = 14;
+    const BOT_MAX_HP = 60;
+    const WALL_MAX_HP = 70;
+    const HEALTH_BOOST_AMOUNT = 30;
+    const REBOUNDER_IMPULSE = 420;
+
+    const ZONE_CONFIG = {
+      1: { bots: 3, dmg: 9,  cdMin: 1.35, cdSpread: 0.95, speed: 115 },
+      2: { bots: 5, dmg: 12, cdMin: 1.15, cdSpread: 0.80, speed: 138 },
+      3: { bots: 7, dmg: 15, cdMin: 0.95, cdSpread: 0.65, speed: 160 }
+    };
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const clockEl = document.getElementById('clock');
+    const zoneEl = document.getElementById('zone');
+    const hpFillEl = document.getElementById('hpFill');
+    const buildsEl = document.getElementById('builds');
+    const bestEl = document.getElementById('best');
+    const scoreEl = document.getElementById('score');
+    const elimsEl = document.getElementById('elims');
+    const startBtn = document.getElementById('startBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const lockCard = document.getElementById('lockCard');
+
+    const moveStick = document.getElementById('moveStick');
+    const moveKnob = document.getElementById('moveKnob');
+    const aimStick = document.getElementById('aimStick');
+    const aimKnob = document.getElementById('aimKnob');
+    const wallBtn = document.getElementById('wallBtn');
+    const fireBtn = document.getElementById('fireBtn');
+
+    let stats = loadStats();
+    bestEl.textContent = stats.best;
+
+    let audio = null;
+    let sfxOn = true;
+    let active = false;
+    let rafId = 0;
+    let startTs = 0;
+    let prevTs = 0;
+
+    const keys = {};
+    let moveVec = { x: 0, y: 0 };
+    let aimVec = { x: 0, y: 0 };
+    let movePointerId = null;
+    let aimPointerId = null;
+    let firingTouch = false;
+    let mouseDown = false;
+
+    let mouse = { x: 600, y: 250 };
+    let aimAngle = 0;
+    let viewOffset = { x: 0, y: 0 };
+    let player = { x: 140, y: 250, vx: 0, vy: 0, r: 14, hp: MAX_HP, builds: 3, fireCd: 0, bounceCd: 0 };
+    let zone = 1;
+    let elims = 0;
+    let score = 0;
+    let ringR = 235;
+    let ringPulse = 0;
+    let bots = [];
+    let shots = [];
+    let walls = [];
+    let sparks = [];
+    let boost = null;
+    let nextBoostIn = 11;
+    let shake = 0;
+
+    function loadStats() {
+      try {
+        const d = JSON.parse(localStorage.getItem(STORAGE) || '{}');
+        return { best: +d.best || 0, drops: +d.drops || 0, totalElims: +d.totalElims || 0 };
+      } catch { return { best: 0, drops: 0, totalElims: 0 }; }
+    }
+
+    function saveStats() {
+      try { localStorage.setItem(STORAGE, JSON.stringify(stats)); } catch {}
+      bestEl.textContent = stats.best;
+    }
+
+    function tone(freq, dur = 0.06, type = 'triangle', vol = 0.07) {
+      if (!sfxOn) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audio) audio = new Ctx();
+        if (audio.state === 'suspended') audio.resume().catch(() => {});
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+        o.connect(g); g.connect(audio.destination);
+        o.start(); o.stop(audio.currentTime + dur);
+      } catch {}
+    }
+
+    function syncHpHud() {
+      const hp = Math.max(0, Math.min(MAX_HP, player.hp));
+      hpFillEl.style.width = `${(hp / MAX_HP) * 100}%`;
+    }
+
+    function spawnZone(z) {
+      const cfg = ZONE_CONFIG[z] || ZONE_CONFIG[3];
+      ringR = 235 - (z - 1) * 20;
+      player.builds = Math.min(3, player.builds + 2);
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      bots = Array.from({ length: cfg.bots }, (_, i) => {
+        const ang = (i / cfg.bots) * Math.PI * 2 + 0.4;
+        const dist = ringR * 0.56;
+        const dir = Math.random() * Math.PI * 2;
+        return {
+          x: cx + Math.cos(ang) * dist,
+          y: cy + Math.sin(ang) * dist,
+          vx: Math.cos(dir) * cfg.speed,
+          vy: Math.sin(dir) * cfg.speed,
+          hp: BOT_MAX_HP,
+          dmg: cfg.dmg,
+          cd: cfg.cdMin * 0.65 + Math.random() * cfg.cdSpread
+        };
+      });
+    }
+
+    function spawnBoost() {
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = Math.random() * (ringR * 0.65);
+      boost = {
+        x: cx + Math.cos(ang) * dist,
+        y: cy +
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drop Zone 5 — 5-Min Tactical Refresher</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #101829;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #1d2747, var(--bg) 72%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+      user-select: none;
+      overscroll-behavior: none;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 720px;
+      background: rgba(16, 24, 41, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 26px 80px rgba(0, 0, 0, 0.6);
+      position: relative;
+      z-index: 1;
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 5px 10px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill.best { border: 1px solid rgba(250, 204, 21, 0.4); color: #fde68a; }
+    .pill.score { border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; }
+    .hp-bar {
+      width: 140px;
+      height: 15px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(74, 222, 128, 0.45);
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #22c55e 100%);
+      transition: width 0.12s ease-out;
+    }
+    .arena {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #050811;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      touch-action: none;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .touch-stick {
+      position: absolute;
+      bottom: 14px;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+    .touch-stick.move { left: 14px; }
+    .touch-stick.aim { right: 102px; }
+    .touch-knob {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.6);
+      border: 1px solid rgba(248, 250, 252, 0.75);
+      pointer-events: none;
+    }
+    .touch-stick.aim .touch-knob { background: rgba(250, 204, 21, 0.6); }
+    .touch-actions {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 3;
+    }
+    .pad-btn {
+      width: 74px;
+      height: 50px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      touch-action: none;
+    }
+    .pad-fire { background: rgba(250, 204, 21, 0.25); border: 1px solid rgba(250, 204, 21, 0.75); color: #fef08a; }
+    .pad-wall { background: rgba(34, 211, 238, 0.24); border: 1px solid rgba(34, 211, 238, 0.75); color: #a5f3fc; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      position: relative;
+      z-index: 4;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.primary { background: var(--cyan); color: #04121a; border: none; font-weight: 700; }
+    .lock {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      display: none;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .lock.show { display: block; }
+    .err {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(248, 113, 113, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      font-size: 12px;
+      display: none;
+    }
+    .keys { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: center; }
+    @media (max-width: 560px) {
+      .arena { aspect-ratio: 4 / 3; }
+      .hp-bar { width: 108px; height: 13px; }
+      .touch-stick { width: 90px; height: 90px; bottom: 10px; }
+      .touch-stick.move { left: 10px; }
+      .touch-stick.aim { right: 84px; }
+      .touch-knob { width: 35px; height: 35px; }
+      .pad-btn { width: 66px; height: 42px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="pill">Clock: <strong id="clock">05:00</strong></div>
+      <div class="pill">Zone: <strong id="zone">1/3</strong></div>
+      <div class="pill" aria-label="Health bar">
+        <span>Health</span>
+        <span class="hp-bar"><span class="hp-fill" id="hpFill"></span></span>
+      </div>
+      <div class="pill">Builds: <strong id="builds">3</strong></div>
+      <div class="pill best">High Score: <strong id="best">0</strong></div>
+      <div class="pill score">Score: <strong id="score">0</strong></div>
+      <div class="pill">Elims: <strong id="elims">0</strong></div>
+    </div>
+
+    <div class="arena">
+      <canvas id="c" width="800" height="500"></canvas>
+      <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
+      <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick"><div class="touch-knob" id="aimKnob"></div></div>
+      <div class="touch-actions">
+        <button type="button" class="pad-btn pad-wall" id="wallBtn">WALL</button>
+        <button type="button" class="pad-btn pad-fire" id="fireBtn">FIRE</button>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button type="button" class="primary" id="startBtn">Drop In (5-Min Cap)</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="soundBtn">SFX: On</button>
+        <button type="button" id="exportBtn">Export JSON</button>
+      </div>
+    </div>
+
+    <div class="lock" id="lockCard"></div>
+    <div class="err" id="errBox"></div>
+    <div class="keys">Touch: left stick moves, right stick aims &amp; shifts view, <strong>FIRE</strong> shoots, <strong>WALL</strong> builds · Desktop: <strong>WASD</strong> + <strong>Mouse</strong> + <strong>Shift/Space</strong></div>
+  </div>
+
+  <script>
+    (function () {
+      const errBox = document.getElementById('errBox');
+      function showErr(msg) {
+        errBox.textContent = 'Runtime error: ' + msg;
+        errBox.style.display = 'block';
+      }
+      window.addEventListener('error', (e) => showErr(e.message || 'Script error'));
+
+      const CAP_MS = 5 * 60 * 1000;
+      const STORAGE = 'drop_zone_5_v1';
+      const MAX_HP = 100;
+      const PLAYER_PELLET_DMG = 14;
+      const BOT_MAX_HP = 60;
+      const WALL_MAX_HP = 70;
+      const BOOST_HP = 30;
+      const REBOUND_SPEED = 420;
+      const ZONES = {
+        1: { bots: 3, dmg: 9,  cdMin: 1.35, cdSpread: 0.95, speed: 115 },
+        2: { bots: 5, dmg: 12, cdMin: 1.15, cdSpread: 0.80, speed: 138 },
+        3: { bots: 7, dmg: 15, cdMin: 0.95, cdSpread: 0.65, speed: 160 }
+      };
+
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const clockEl = document.getElementById('clock');
+      const zoneEl = document.getElementById('zone');
+      const hpFillEl = document.getElementById('hpFill');
+      const buildsEl = document.getElementById('builds');
+      const bestEl = document.getElementById('best');
+      const scoreEl = document.getElementById('score');
+      const elimsEl = document.getElementById('elims');
+      const startBtn = document.getElementById('startBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const lockCard = document.getElementById('lockCard');
+      const moveStick = document.getElementById('moveStick');
+      const moveKnob = document.getElementById('moveKnob');
+      const aimStick = document.getElementById('aimStick');
+      const aimKnob = document.getElementById('aimKnob');
+      const wallBtn = document.getElementById('wallBtn');
+      const fireBtn = document.getElementById('fireBtn');
+
+      let stats = { best: 0, drops: 0, totalElims: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}');
+        stats = { best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0 };
+      } catch (_) {}
+      bestEl.textContent = stats.best;
+
+      let audio = null;
+      let sfxOn = true;
+      let active = false;
+      let rafId = 0;
+      let startTs = 0;
+      let prevTs = 0;
+      const keys = {};
+      let moveVec = { x: 0, y: 0 };
+      let aimVec = { x: 0, y: 0 };
+      let movePid = null;
+      let aimPid = null;
+      let firingTouch = false;
+      let mouseDown = false;
+      let aimAngle = 0;
+      let viewOffset = { x: 0, y: 0 };
+      let player = { x: 290, y: 250, vx: 0, vy: 0, r: 14, hp: MAX_HP, builds: 3, fireCd: 0, bounceCd: 0 };
+      let zone = 1, elims = 0, score = 0, ringR = 235, ringPulse = 0, shake = 0;
+      let bots = [], shots = [], walls = [], sparks = [];
+      let boost = null, nextBoostIn = 10;
+
+      function saveStats() {
+        try { localStorage.setItem(STORAGE, JSON.stringify(stats)); } catch (_) {}
+        bestEl.textContent = stats.best;
+      }
+
+      function tone(freq, dur, type, vol) {
+        if (!sfxOn) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audio) audio = new AC();
+          if (audio.state === 'suspended') audio.resume().catch(() => {});
+          const o = audio.createOscillator();
+          const g = audio.createGain();
+          o.type = type || 'triangle';
+          o.frequency.value = freq;
+          g.gain.setValueAtTime(vol || 0.06, audio.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + (dur || 0.06));
+          o.connect(g); g.connect(audio.destination);
+          o.start(); o.stop(audio.currentTime + (dur || 0.06));
+        } catch (_) {}
+      }
+
+      function syncHp() {
+        hpFillEl.style.width = `${Math.max(0, Math.min(100, (player.hp / MAX_HP) * 100))}%`;
+      }
+
+      function spawnZone(z) {
+        const cfg = ZONES[z] || ZONES[3];
+        ringR = 235 - (z - 1) * 20;
+        player.builds = Math.min(3, player.builds + 2);
+        const cx = 400, cy = 250;
+        bots = Array.from({ length: cfg.bots }, (_, i) => {
+          const ang = (i / cfg.bots) * Math.PI * 2 + 0.4;
+          const dir = Math.random() * Math.PI * 2;
+          return {
+            x: cx + Math.cos(ang) * ringR * 0.56,
+            y: cy + Math.sin(ang) * ringR * 0.56,
+            vx: Math.cos(dir) * cfg.speed,
+            vy: Math.sin(dir) * cfg.speed,
+            hp: BOT_MAX_HP,
+            dmg: cfg.dmg,
+            cd: cfg.cdMin * 0.6 + Math.random() * cfg.cdSpread
+          };
+        });
+      }
+
+      function spawnBoost() {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * ringR * 0.65;
+        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 13, ttl: 14 };
+      }
+
+      function startDrop() {
+        if (rafId) cancelAnimationFrame(rafId);
+        active = true;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drop Zone 5 — 5-Min Tactical Refresher</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #101829;
+      --text: #f8fafc;
+      --muted: #94a3b8;
       --cyan: #38bdf8;
       --ok: #34d399;
     }
