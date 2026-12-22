@@ -342,7 +342,7 @@
                 <ul class="mode-list">
                   <li><strong>Bots:</strong> Reinforced waves + revives</li>
                   <li><strong>Controls:</strong> Instant controller-only screen</li>
-                  <li><strong>Orbs:</strong> Squad orbs + 3→4 / 4→5 +30 HP</li>
+                  <li><strong>Orbs:</strong> Dual squad orbs + 3→4 / 4→5 +30 HP</li>
                 </ul>
               </div>
               <div class="mode-cta">Click to start directly</div>
@@ -749,17 +749,21 @@
       }
 
       function spawnBoosts() {
+        const dual = matchType === '2vBot';
         const firstKind = pickBoostKind();
-        let secondKind = pickBoostKind();
-        if (secondKind === firstKind) {
-          const pool = ['hp', 'dmg', 'shd'].filter((k) => k !== firstKind);
-          secondKind = pool[Math.floor(Math.random() * pool.length)];
+        const kinds = [firstKind];
+        if (dual) {
+          let secondKind = pickBoostKind();
+          if (secondKind === firstKind) {
+            const pool = ['hp', 'dmg', 'shd'].filter((k) => k !== firstKind);
+            secondKind = pool[Math.floor(Math.random() * pool.length)];
+          }
+          kinds.push(secondKind);
         }
-        const kinds = [firstKind, secondKind];
         const baseAng = Math.random() * Math.PI * 2;
         boosts = kinds.map((kind, idx) => {
-          const ang = baseAng + idx * Math.PI + (Math.random() - 0.5) * 0.6;
-          const dist = (0.28 + Math.random() * 0.34) * ringR;
+          const ang = dual ? baseAng + idx * Math.PI + (Math.random() - 0.5) * 0.6 : baseAng;
+          const dist = dual ? (0.28 + Math.random() * 0.34) * ringR : Math.random() * ringR * 0.62;
           return {
             x: 400 + Math.cos(ang) * dist,
             y: 250 + Math.sin(ang) * dist,
