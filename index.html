@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v20)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v21)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -365,7 +365,7 @@
             </button>
             <button type="button" class="input-choice" id="pickDuelOther">
               <strong>Other Player</strong>
-              <span>Next: Touchscreen or Controller for 1v1 against another player.</span>
+              <span>Next: Touchscreen or Controller. Clean heart-break resets, final-heart ring tighten, and orb telegraphs.</span>
             </button>
           </div>
         </div>
@@ -442,7 +442,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v20',
+        storage: 'drop_zone_5_v21',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -454,6 +454,9 @@
         boostTtl: 17,
         boostCdMin: 5.5,
         boostCdSpread: 6.5,
+        orbTelegraphSec: 0.8,
+        roundResetSec: 1.0,
+        finalHeartRingMin: 155,
         parryWindow: 0.22,
         fatigueWindow: 2.0,
         dashCdBase: 2.15,
@@ -532,7 +535,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v19') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v20') || localStorage.getItem('drop_zone_5_v19') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -548,6 +551,8 @@
       let active = false, paused = false, pausedAccumMs = 0, pauseStartedTs = 0;
       let rafId = 0, startTs = 0, prevTs = 0, clearArmed = false;
       let hitstop = 0, shake = 0, ringR = 235, ringPulse = 0, waveBanner = 0, waveBannerText = '';
+      let roundResetTimer = 0;
+      let pendingBoosts = [];
       let sector = 1, wave = 1, elims = 0, score = 0;
       let p1Hearts = CONFIG.duelHearts, p2Hearts = CONFIG.duelHearts;
       let bots = [], shots = [], walls = [], sparks = [], popups = [];
@@ -561,6 +566,7 @@
       let rawPadCount = 0;
 
       function isDuelMode() { return matchType === '1v1_pads' || matchType === '1v1_bot'; }
+      function isHumanDuel() { return matchType === '1v1_pads'; }
       function isTwoFighterBar() { return matchType === '1v1_pads' || matchType === '1v1_bot' || matchType === '2vBot'; }
       function isTwoPad() { return matchType === '1v1_pads' || matchType === '2vBot'; }
       function usesTouchControls() { return (matchType === '1vBot' || matchType === '1v1_bot' || matchType === '1v1_pads') && inputMode === 'touch'; }
@@ -761,7 +767,7 @@
           kinds.push(secondKind);
         }
         const baseAng = Math.random() * Math.PI * 2;
-        boosts = kinds.map((kind, idx) => {
+        const spawned = kinds.map((kind, idx) => {
           const ang = dual ? baseAng + idx * Math.PI + (Math.random() - 0.5) * 0.6 : baseAng;
           const dist = dual ? (0.28 + Math.random() * 0.34) * ringR : Math.random() * ringR * 0.62;
           return {
@@ -772,6 +778,11 @@
             kind
           };
         });
+        if (isHumanDuel()) {
+          pendingBoosts = spawned.map((b) => ({ ...b, delay: CONFIG.orbTelegraphSec }));
+        } else {
+          boosts = spawned;
+        }
       }
 
       function spawnWave(sec, wav, healBonus = false) {
@@ -827,7 +838,7 @@
       }
 
       function dash(f) {
-        if (!active || paused || f.downed || f.hp <= 0 || f.dashCd > 0) return;
+        if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0 || f.dashCd > 0) return;
         f.dashCd = CONFIG.dashCdBase; f.dashTimer = 0.16; f.invuln = Math.max(f.invuln, 0.28);
         const speed = Math.hypot(f.vx, f.vy);
         const ang = speed > 20 ? Math.atan2(f.vy, f.vx) : f.aimAngle;
@@ -836,7 +847,7 @@
       }
 
       function placeWall(f) {
-        if (!active || paused || f.downed || f.hp <= 0 || f.builds <= 0) return;
+        if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0 || f.builds <= 0) return;
         const fatigued = f.lastBuildAge < CONFIG.fatigueWindow;
         f.lastBuildAge = 0;
         walls.push({
@@ -850,7 +861,7 @@
       }
 
       function placeBox(f) {
-        if (!active || paused || f.downed || f.hp <= 0 || f.builds < 2) return;
+        if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0 || f.builds < 2) return;
         const fatigued = f.lastBuildAge < CONFIG.fatigueWindow;
         f.lastBuildAge = 0;
         for (const off of [-0.58, 0.58]) {
@@ -865,7 +876,7 @@
       }
 
       function fire(f) {
-        if (!active || paused || f.downed || f.hp <= 0 || f.fireCd > 0 || f.reloadTimer > 0 || f.overheated) return;
+        if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0 || f.fireCd > 0 || f.reloadTimer > 0 || f.overheated) return;
         if (f.ammo <= 0) { triggerReload(f); return; }
         f.ammo -= 1;
         const boosted = f.dmgBoostTimer > 0;
@@ -902,18 +913,29 @@
         shake = 7; burst(f.x, f.y, '#fb7185', 9); tone(150, 0.09, 'sawtooth', 0.06);
 
         if (isDuelMode() && f.hp <= 0) {
-          if (f.id === 1) {
-            p1Hearts = Math.max(0, p1Hearts - 1);
-            if (p1Hearts > 0) {
-              Object.assign(f, makeFighter(1, 260, 250, 0, '#38bdf8'), { invuln: 1.2 });
-              addPopup(f.x, f.y - 28, `P1: ${p1Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
-            }
-          } else {
-            p2Hearts = Math.max(0, p2Hearts - 1);
-            if (p2Hearts > 0) {
-              Object.assign(f, makeFighter(2, 540, 250, Math.PI, '#fb923c'), { invuln: 1.2 });
-              addPopup(f.x, f.y - 28, `P2: ${p2Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
-            }
+          if (f.id === 1) p1Hearts = Math.max(0, p1Hearts - 1);
+          else p2Hearts = Math.max(0, p2Hearts - 1);
+
+          if (isHumanDuel() && p1Hearts > 0 && p2Hearts > 0) {
+            shots = []; walls = []; boosts = []; pendingBoosts = [];
+            nextBoostIn = 4.5 + Math.random() * 4;
+            p1 = makeFighter(1, 260, 250, 0, '#38bdf8');
+            p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
+            roundResetTimer = CONFIG.roundResetSec;
+            const finalHeart = p1Hearts === 1 || p2Hearts === 1;
+            waveBannerText = finalHeart ? `FINAL HEART · ${p1Hearts}♥ vs ${p2Hearts}♥` : `NEXT HEART · ${p1Hearts}♥ vs ${p2Hearts}♥`;
+            waveBanner = CONFIG.roundResetSec + 0.4;
+            tone(520, 0.14, 'triangle', 0.07);
+            syncHud();
+            return;
+          }
+
+          if (f.id === 1 && p1Hearts > 0) {
+            Object.assign(f, makeFighter(1, 260, 250, 0, '#38bdf8'), { invuln: 1.2 });
+            addPopup(f.x, f.y - 28, `P1: ${p1Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
+          } else if (f.id === 2 && p2Hearts > 0) {
+            Object.assign(f, makeFighter(2, 540, 250, Math.PI, '#fb923c'), { invuln: 1.2 });
+            addPopup(f.x, f.y - 28, `P2: ${p2Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
           }
           syncHud();
           return;
@@ -929,11 +951,11 @@
         active = false; paused = false; pausedAccumMs = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         clearTouchAndPointerInputs();
-        hitstop = 0; shake = 0; ringPulse = 0; viewOffset = { x: 0, y: 0 };
+        hitstop = 0; shake = 0; ringPulse = 0; roundResetTimer = 0; viewOffset = { x: 0, y: 0 };
         sector = 1; wave = 1; elims = 0; score = 0;
         p1Hearts = CONFIG.duelHearts; p2Hearts = CONFIG.duelHearts;
         shots = []; walls = []; sparks = []; popups = [];
-        boosts = []; nextBoostIn = 5.5 + Math.random() * 4;
+        boosts = []; pendingBoosts = []; nextBoostIn = 5.5 + Math.random() * 4;
         p1 = makeFighter(1, isTwoFighterBar() ? 260 : 290, 250, 0, '#38bdf8');
         p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
         clockEl.textContent = '08:00';
@@ -957,7 +979,7 @@
       }
 
       function endRound(reason, winner) {
-        active = false; paused = false;
+        active = false; paused = false; roundResetTimer = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         clearTouchAndPointerInputs();
         pauseOverlay.classList.remove('show'); pauseBtn.textContent = 'Pause';
@@ -1159,7 +1181,7 @@
           else if (resetOverlay.classList.contains('show')) showLobbyPanel('modes');
           else startDrop();
         }
-        if (active && !paused && !f.downed && f.hp > 0) {
+        if (active && !paused && roundResetTimer <= 0 && !f.downed && f.hp > 0) {
           if (pressed(10) && !prev.l3) dash(f);
           if (pressed(2) && !prev.x) triggerReload(f);
           if (pressed(1) && !prev.b) f.buildMode = !f.buildMode;
@@ -1180,8 +1202,19 @@
 
       function step(dt) {
         if (paused) return;
-        if (hitstop > 0) { hitstop = Math.max(0, hitstop - dt); return; }
         waveBanner = Math.max(0, waveBanner - dt);
+        if (roundResetTimer > 0) {
+          roundResetTimer = Math.max(0, roundResetTimer - dt);
+          sparks = sparks.filter((p) => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
+          popups = popups.filter((p) => { p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
+          ringPulse = Math.max(0, ringPulse - dt * 2.8); shake = Math.max(0, shake - dt * 30);
+          return;
+        }
+        if (hitstop > 0) { hitstop = Math.max(0, hitstop - dt); return; }
+
+        if (isHumanDuel() && (p1Hearts === 1 || p2Hearts === 1)) {
+          ringR = Math.max(CONFIG.finalHeartRingMin, ringR - 14 * dt);
+        }
 
         const [pad1, pad2] = getPads();
         const r1 = readPadActions(pad1, padPrev[0], p1);
@@ -1254,7 +1287,19 @@
           }
         }
 
-        if (boosts.length === 0) {
+        if (pendingBoosts.length > 0) {
+          for (let i = pendingBoosts.length - 1; i >= 0; i--) {
+            const pb = pendingBoosts[i];
+            pb.delay -= dt;
+            if (pb.delay <= 0) {
+              boosts.push({ x: pb.x, y: pb.y, r: pb.r, ttl: pb.ttl, kind: pb.kind });
+              burst(pb.x, pb.y, pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80'), 10);
+              pendingBoosts.splice(i, 1);
+            }
+          }
+        }
+
+        if (boosts.length === 0 && pendingBoosts.length === 0) {
           nextBoostIn -= dt;
           if (nextBoostIn <= 0) { spawnBoosts(); nextBoostIn = CONFIG.boostCdMin + Math.random() * CONFIG.boostCdSpread; }
         } else {
@@ -1341,8 +1386,25 @@
         ctx.save();
         if (matchType === '1vBot') ctx.translate(-viewOffset.x, -viewOffset.y);
 
+        const finalPressure = isHumanDuel() && (p1Hearts === 1 || p2Hearts === 1);
         ctx.beginPath(); ctx.arc(400, 250, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = ringPulse > 0.05 ? '#38bdf8' : 'rgba(168, 85, 247, 0.85)'; ctx.lineWidth = 5 + ringPulse * 6; ctx.stroke();
+        ctx.strokeStyle = ringPulse > 0.05 ? '#38bdf8' : (finalPressure ? '#f43f5e' : 'rgba(168, 85, 247, 0.85)');
+        ctx.lineWidth = 5 + ringPulse * 6 + (finalPressure ? Math.sin(performance.now() * 0.01) * 1.5 + 1.5 : 0);
+        ctx.stroke();
+
+        for (const pb of pendingBoosts) {
+          const pct = 1 - pb.delay / CONFIG.orbTelegraphSec;
+          const col = pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80');
+          ctx.beginPath();
+          ctx.arc(pb.x, pb.y, pb.r + 18 * (1 - pct), 0, Math.PI * 2);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.35 + pct * 0.65;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
 
         for (const b of boosts) {
           const pal = b.kind === 'dmg' ? { f: '#f59e0b', s: '#fef08a', t: '#291500', l: 'DMG' }
@@ -1389,7 +1451,7 @@
         }
 
         if (waveBanner > 0) {
-          ctx.globalAlpha = Math.min(1, waveBanner); ctx.fillStyle = waveBannerText.includes('+30 HP') ? '#4ade80' : '#f8fafc';
+          ctx.globalAlpha = Math.min(1, waveBanner); ctx.fillStyle = waveBannerText.includes('+30 HP') ? '#4ade80' : (waveBannerText.includes('FINAL HEART') ? '#fda4af' : '#f8fafc');
           ctx.font = '800 22px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(waveBannerText, 400, 56); ctx.globalAlpha = 1;
         }
         ctx.restore();
@@ -1499,7 +1561,7 @@
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v20-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v21-stats.json'; a.click();
       };
       clearBtn.onclick = () => {
         if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Confirm Clear'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500); return; }
