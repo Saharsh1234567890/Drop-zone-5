@@ -176,7 +176,7 @@
     .lobby-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(5, 8, 17, 0.92);
+      background: rgba(5, 8, 17, 0.94);
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -241,11 +241,37 @@
       gap: 5px;
       line-height: 1.35;
     }
-    .mode-cta {
-      font-size: 12px;
-      font-weight: 700;
-      color: #fde047;
+    .mode-cta { font-size: 12px; font-weight: 700; color: #fde047; }
+
+    .bot-input-picker {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 620px;
+      width: 100%;
+      margin: 0 auto;
     }
+    .bot-input-picker.show { display: flex; }
+    .bot-input-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .input-choice {
+      background: rgba(16, 24, 41, 0.96);
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .input-choice:hover { transform: translateY(-2px); border-color: #fde047; }
+    .input-choice strong { font-size: 19px; color: #f8fafc; }
+    .input-choice span { font-size: 12.5px; color: #cbd5e1; line-height: 1.4; }
 
     .reset-overlay, .pause-overlay {
       position: absolute;
@@ -315,8 +341,9 @@
     .pad-wall { background: rgba(34, 211, 238, 0.24); border: 1px solid rgba(34, 211, 238, 0.75); color: #a5f3fc; }
     .pad-box { background: rgba(96, 165, 250, 0.24); border: 1px solid rgba(96, 165, 250, 0.75); color: #dbeafe; }
     .pad-dash { background: rgba(168, 85, 247, 0.28); border: 1px solid rgba(192, 132, 252, 0.8); color: #f3e8ff; }
-    .wrap.two-pad .touch-stick,
-    .wrap.two-pad .touch-actions { display: none; }
+    .wrap.no-touch .touch-stick,
+    .wrap.no-touch .touch-actions { display: none; }
+    .wrap.no-touch canvas { cursor: default; }
     .bar {
       display: flex;
       flex-wrap: wrap;
@@ -338,7 +365,6 @@
       touch-action: manipulation;
     }
     button.primary { background: var(--cyan); color: #04121a; border: none; font-weight: 700; }
-    button.active-mode { border-color: #facc15; color: #fef08a; background: rgba(250, 204, 21, 0.16); }
     .lock {
       padding: 12px 14px;
       border-radius: 12px;
@@ -362,7 +388,7 @@
     }
     .keys { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.45; flex-shrink: 0; }
     @media (max-width: 680px) {
-      .mode-cols { grid-template-columns: 1fr; max-height: none; overflow-y: auto; }
+      .mode-cols, .bot-input-grid { grid-template-columns: 1fr; max-height: none; overflow-y: auto; }
       .wrap.two-pad .top-vitals { grid-template-columns: 1fr; }
     }
     @media (max-width: 560px) {
@@ -426,62 +452,83 @@
       <canvas id="c" width="800" height="500"></canvas>
 
       <div class="lobby-overlay" id="lobbyOverlay">
-        <div class="lobby-head">
-          <div>
-            <div class="lobby-title">Choose Your Drop Zone Mode</div>
-            <div class="lobby-sub">Each column sets bots, controllers, orbs, and player colors before you drop in.</div>
+        <div id="modePickerView">
+          <div class="lobby-head">
+            <div>
+              <div class="lobby-title">Choose Your Drop Zone Mode</div>
+              <div class="lobby-sub">1v1 and 2vBot launch directly into controller play. 1vBot lets you pick Controller or Touchscreen.</div>
+            </div>
           </div>
-          <button type="button" class="primary" id="lobbyDropBtn">Drop In Selected</button>
+          <div class="mode-cols" style="margin-top:12px;">
+            <button type="button" class="mode-col selected" data-mode="1vBot">
+              <div>
+                <div class="mode-orb-row">
+                  <span class="orb p1"></span>
+                  <span class="orb bot"></span>
+                </div>
+                <div class="mode-name">1vBot</div>
+                <ul class="mode-list">
+                  <li><strong>Bots:</strong> 5-sector wave ladder + Wardens</li>
+                  <li><strong>Next step:</strong> Pick Controller or Touchscreen</li>
+                  <li><strong>Orbs:</strong> Solo +HP, SHD, DMG orbs</li>
+                </ul>
+              </div>
+              <div class="mode-cta">Click for input options</div>
+            </button>
+
+            <button type="button" class="mode-col" data-mode="1v1">
+              <div>
+                <div class="mode-orb-row">
+                  <span class="orb p1"></span>
+                  <span class="orb p2"></span>
+                </div>
+                <div class="mode-name">1v1</div>
+                <ul class="mode-list">
+                  <li><strong>Bots:</strong> None (direct 2-player duel)</li>
+                  <li><strong>Controls:</strong> Instant controller-only screen</li>
+                  <li><strong>Orbs:</strong> Shared duel orbs + parry walls</li>
+                </ul>
+              </div>
+              <div class="mode-cta">Click to start directly</div>
+            </button>
+
+            <button type="button" class="mode-col" data-mode="2vBot">
+              <div>
+                <div class="mode-orb-row">
+                  <span class="orb p1"></span>
+                  <span class="orb p2"></span>
+                  <span class="orb bot"></span>
+                </div>
+                <div class="mode-name">2vBot</div>
+                <ul class="mode-list">
+                  <li><strong>Bots:</strong> Reinforced waves + revives</li>
+                  <li><strong>Controls:</strong> Instant controller-only screen</li>
+                  <li><strong>Orbs:</strong> Squad orbs + 3→4 / 4→5 +30 HP</li>
+                </ul>
+              </div>
+              <div class="mode-cta">Click to start directly</div>
+            </button>
+          </div>
         </div>
-        <div class="mode-cols">
-          <button type="button" class="mode-col selected" data-mode="1vBot">
-            <div>
-              <div class="mode-orb-row">
-                <span class="orb p1"></span>
-                <span class="orb bot"></span>
-              </div>
-              <div class="mode-name">1vBot</div>
-              <ul class="mode-list">
-                <li><strong>Bots:</strong> 5-sector wave ladder + Wardens</li>
-                <li><strong>Controls:</strong> WASD/Mouse, Touch sticks, or Pad 1</li>
-                <li><strong>Orbs:</strong> Solo +HP, SHD, DMG orbs</li>
-              </ul>
-            </div>
-            <div class="mode-cta">Selected · Cyan P1</div>
-          </button>
 
-          <button type="button" class="mode-col" data-mode="1v1">
+        <div class="bot-input-picker" id="botInputPicker">
+          <div class="lobby-head">
             <div>
-              <div class="mode-orb-row">
-                <span class="orb p1"></span>
-                <span class="orb p2"></span>
-              </div>
-              <div class="mode-name">1v1</div>
-              <ul class="mode-list">
-                <li><strong>Bots:</strong> None (pure 2-player duel)</li>
-                <li><strong>Controls:</strong> Pad 1 (Cyan) vs Pad 2 (Coral)</li>
-                <li><strong>Orbs:</strong> Shared duel orbs + parry walls</li>
-              </ul>
+              <div class="lobby-title">1vBot — Input Method</div>
+              <div class="lobby-sub">Choose how you want to control your orb in 1vBot.</div>
             </div>
-            <div class="mode-cta">Click to pick · 2 Pads</div>
-          </button>
-
-          <button type="button" class="mode-col" data-mode="2vBot">
-            <div>
-              <div class="mode-orb-row">
-                <span class="orb p1"></span>
-                <span class="orb p2"></span>
-                <span class="orb bot"></span>
-              </div>
-              <div class="mode-name">2vBot</div>
-              <ul class="mode-list">
-                <li><strong>Bots:</strong> Reinforced waves + revives</li>
-                <li><strong>Controls:</strong> Pad 1 (Cyan) + Pad 2 (Coral)</li>
-                <li><strong>Orbs:</strong> Squad orbs + 3→4 / 4→5 +30 HP</li>
-              </ul>
-            </div>
-            <div class="mode-cta">Click to pick · Co-op</div>
-          </button>
+            <button type="button" id="backToModesBtn">Back to Modes</button>
+          </div>
+          <div class="bot-input-grid">
+            <button type="button" class="input-choice" id="pickBotController">
+              <strong>Controller</strong>
+              <span>Hides all joysticks and action buttons. Play strictly with your Xbox controller.</span>
+            </button>
+            <button type="button" class="input-choice" id="pickBotTouch">
+              <strong>Touchscreen</strong>
+              <span>Shows move/aim joysticks and action buttons on screen (plus WASD/Mouse).</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -522,7 +569,7 @@
     <div class="err" id="errBox"></div>
     <div class="keys">
       <strong>Skill:</strong> Tap-fire stays tight · Active Reload (R/X in gold arc) · Wall Parry (0.22s deflect) · Telegraph CRIT (1.5x +1 shell) · Hit refunds Dash · Sector 3→4 &amp; 4→5: +30 HP<br>
-      <strong>Xbox:</strong> L-Stick move · L3 dash · R-Stick aim · RT fire · X reload · RB wall · LB box · B build · Y fullscreen · View pause · <strong>Desktop:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
+      <strong>Xbox:</strong> L-Stick move · L3 dash · R-Stick aim · RT fire · X reload · RB wall · LB box · B build · Y fullscreen · View pause · <strong>1vBot Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
     </div>
   </div>
 
@@ -536,7 +583,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v13',
+        storage: 'drop_zone_5_v15',
         maxHp: 130,
         maxShd: 45,
         magSize: 4,
@@ -568,7 +615,11 @@
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
       const lobbyOverlay = document.getElementById('lobbyOverlay');
-      const lobbyDropBtn = document.getElementById('lobbyDropBtn');
+      const modePickerView = document.getElementById('modePickerView');
+      const botInputPicker = document.getElementById('botInputPicker');
+      const backToModesBtn = document.getElementById('backToModesBtn');
+      const pickBotController = document.getElementById('pickBotController');
+      const pickBotTouch = document.getElementById('pickBotTouch');
       const modeCols = Array.from(document.querySelectorAll('.mode-col'));
       const pauseOverlay = document.getElementById('pauseOverlay');
       const resetOverlay = document.getElementById('resetOverlay');
@@ -628,6 +679,7 @@
 
       let audio = null, sfxOn = true;
       let modeIdx = 0; // 0: 1vBot, 1: 1v1, 2: 2vBot
+      let botInput = 'controller'; // 'controller' | 'touch'
       let swapPads = false;
       let active = false, paused = false, pausedAccumMs = 0, pauseStartedTs = 0;
       let rafId = 0, startTs = 0, prevTs = 0, clearArmed = false;
@@ -645,6 +697,27 @@
       function gameMode() { return MODES[modeIdx]; }
       function isTwoPad() { return gameMode() !== '1vBot'; }
       function hasBots() { return gameMode() !== '1v1'; }
+      function usesTouchControls() { return gameMode() === '1vBot' && botInput === 'touch'; }
+
+      function clearTouchAndPointerInputs() {
+        firingTouch = false;
+        mouseDown = false;
+        movePid = null;
+        aimPid = null;
+        moveVec.x = 0; moveVec.y = 0;
+        aimVec.x = 0; aimVec.y = 0;
+        moveKnob.style.transform = 'translate(0,0)';
+        aimKnob.style.transform = 'translate(0,0)';
+      }
+
+      function syncControlLayout() {
+        const two = isTwoPad();
+        const touch = usesTouchControls();
+        swapBtn.style.display = two ? '' : 'none';
+        wrap.classList.toggle('two-pad', two);
+        wrap.classList.toggle('no-touch', !touch);
+        if (!touch) clearTouchAndPointerInputs();
+      }
 
       function makeFighter(id, x, y, aimAngle, color) {
         return {
@@ -662,23 +735,14 @@
       let p1 = makeFighter(1, 270, 250, 0, '#38bdf8');
       let p2 = makeFighter(2, 530, 250, Math.PI, '#fb923c');
 
-      function applyModeSelection(modeName) {
-        const nextIdx = MODES.indexOf(modeName);
-        if (nextIdx >= 0) modeIdx = nextIdx;
-        const mode = gameMode();
-        modeCols.forEach((col) => {
-          const isSel = col.dataset.mode === mode;
-          col.classList.toggle('selected', isSel);
-          const cta = col.querySelector('.mode-cta');
-          if (cta) {
-            cta.textContent = isSel
-              ? (mode === '1vBot' ? 'Selected · Cyan P1' : mode === '1v1' ? 'Selected · P1 vs P2' : 'Selected · Co-op')
-              : (modeName === '1vBot' ? 'Click to pick · Solo' : modeName === '1v1' ? 'Click to pick · 2 Pads' : 'Click to pick · Co-op');
-          }
-        });
-        swapBtn.style.display = isTwoPad() ? '' : 'none';
-        wrap.classList.toggle('two-pad', isTwoPad());
+      function openLobby(showBotInputs = false) {
+        if (active) {
+          active = false;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        }
         resetToStart(true);
+        modePickerView.style.display = showBotInputs ? 'none' : 'block';
+        botInputPicker.classList.toggle('show', showBotInputs);
       }
 
       function saveStats() {
@@ -754,7 +818,7 @@
         p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'RLD' : `${p2.ammo}/${CONFIG.magSize}`;
         buildsEl.textContent = p1.builds;
         p2BuildsEl.textContent = p2.builds;
-        modeStatusEl.textContent = gameMode() === '1vBot' ? (p1.buildMode ? 'Build Mode' : '1vBot') : gameMode();
+        modeStatusEl.textContent = gameMode() === '1vBot' ? (p1.buildMode ? 'Build Mode' : `1vBot · ${botInput === 'touch' ? 'Touch' : 'Pad'}`) : gameMode();
         modeStatusEl.classList.toggle('build', gameMode() === '1vBot' && p1.buildMode);
         zoneEl.textContent = gameMode() === '1v1' ? 'Duel' : `${sector}/${CONFIG.totalSectors} · W${wave}/${CONFIG.wavesPerSector}`;
         scoreEl.textContent = score;
@@ -976,7 +1040,7 @@
       function resetToStart(keepLobby = false) {
         active = false; paused = false; pausedAccumMs = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-        firingTouch = false; mouseDown = false;
+        clearTouchAndPointerInputs();
         hitstop = 0; shake = 0; ringPulse = 0; viewOffset = { x: 0, y: 0 };
         sector = 1; wave = 1; elims = 0; score = 0;
         shots = []; walls = []; sparks = []; popups = [];
@@ -985,12 +1049,17 @@
         p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
         clockEl.textContent = '08:00';
         const mode = gameMode();
-        startBtn.textContent = mode === '1v1' ? 'Start 1v1 (8-Min)' : (mode === '2vBot' ? 'Start 2vBot (8-Min)' : 'Drop In (8-Min Cap)');
+        startBtn.textContent = mode === '1v1' ? 'Start 1v1 (Pad)' : (mode === '2vBot' ? 'Start 2vBot (Pad)' : 'Drop In (8-Min Cap)');
         pauseBtn.textContent = 'Pause';
         pauseOverlay.classList.remove('show');
         resetOverlay.classList.remove('show');
         lockCard.classList.remove('show');
         lobbyOverlay.classList.toggle('hidden', !keepLobby);
+        if (keepLobby) {
+          modePickerView.style.display = 'block';
+          botInputPicker.classList.remove('show');
+        }
+        syncControlLayout();
         bots = [];
         if (hasBots()) spawnWave(1, 1, false);
         else { ringR = 235; waveBannerText = '1V1 DUEL'; waveBanner = 1.4; }
@@ -1011,11 +1080,11 @@
       function endRound(reason, winner) {
         active = false; paused = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-        firingTouch = false; mouseDown = false;
+        clearTouchAndPointerInputs();
         pauseOverlay.classList.remove('show');
         pauseBtn.textContent = 'Pause';
         const mode = gameMode();
-        startBtn.textContent = mode === '1v1' ? 'Start 1v1 (8-Min)' : (mode === '2vBot' ? 'Start 2vBot (8-Min)' : 'Drop In (8-Min Cap)');
+        startBtn.textContent = mode === '1v1' ? 'Start 1v1 (Pad)' : (mode === '2vBot' ? 'Start 2vBot (Pad)' : 'Drop In (8-Min Cap)');
         if (mode === '1v1') {
           if (winner === 1) stats.p1Wins += 1;
           if (winner === 2) stats.p2Wins += 1;
@@ -1047,7 +1116,7 @@
           pauseStartedTs = performance.now();
           pauseOverlay.classList.add('show');
           pauseBtn.textContent = 'Resume';
-          firingTouch = false; mouseDown = false;
+          clearTouchAndPointerInputs();
         } else {
           pausedAccumMs += performance.now() - pauseStartedTs;
           prevTs = performance.now();
@@ -1149,7 +1218,7 @@
         if (pressed(8) && !prev.view) togglePause();
         if (pressed(9) && !prev.menu && !active) {
           if (!lobbyOverlay.classList.contains('hidden')) startDrop();
-          else if (resetOverlay.classList.contains('show')) resetToStart(true);
+          else if (resetOverlay.classList.contains('show')) openLobby(false);
           else startDrop();
         }
         if (active && !paused && !f.downed && f.hp > 0) {
@@ -1182,14 +1251,16 @@
         const r1 = readPadActions(pad1, padPrev[0], p1);
         const r2 = readPadActions(pad2, padPrev[1], p2);
 
-        const k1x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-        const k1y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-        const p1mx = k1x + moveVec.x + r1.mx;
-        const p1my = k1y + moveVec.y + r1.my;
-        const p1ax = Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(r1.ax, r1.ay) ? aimVec.x : r1.ax;
-        const p1ay = Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(r1.ax, r1.ay) ? aimVec.y : r1.ay;
+        const allowTouch = usesTouchControls();
+        const k1x = allowTouch ? ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) : 0;
+        const k1y = allowTouch ? ((keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)) : 0;
+        const p1mx = k1x + (allowTouch ? moveVec.x : 0) + r1.mx;
+        const p1my = k1y + (allowTouch ? moveVec.y : 0) + r1.my;
+        const p1ax = (allowTouch && Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(r1.ax, r1.ay)) ? aimVec.x : r1.ax;
+        const p1ay = (allowTouch && Math.hypot(aimVec.x, aimVec.y) >= Math.hypot(r1.ax, r1.ay)) ? aimVec.y : r1.ay;
+        const p1Fire = (allowTouch && (mouseDown || firingTouch)) || r1.fire;
 
-        updateFighter(p1, p1mx, p1my, p1ax, p1ay, mouseDown || firingTouch || r1.fire, dt);
+        updateFighter(p1, p1mx, p1my, p1ax, p1ay, p1Fire, dt);
         if (isTwoPad()) updateFighter(p2, r2.mx, r2.my, r2.ax, r2.ay, r2.fire, dt);
         handleRevive(dt);
 
@@ -1481,8 +1552,11 @@
           knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
           vec.x = dx / maxR; vec.y = dy / maxR;
         }
-        stickEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); setPid(e.pointerId); try { stickEl.setPointerCapture(e.pointerId); } catch (_) {} update(e.clientX, e.clientY); });
-        stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === getPid()) update(e.clientX, e.clientY); });
+        stickEl.addEventListener('pointerdown', (e) => {
+          if (!usesTouchControls()) return;
+          e.stopPropagation(); setPid(e.pointerId); try { stickEl.setPointerCapture(e.pointerId); } catch (_) {} update(e.clientX, e.clientY);
+        });
+        stickEl.addEventListener('pointermove', (e) => { if (usesTouchControls() && e.pointerId === getPid()) update(e.clientX, e.clientY); });
         const release = (e) => { if (e.pointerId === getPid()) { setPid(null); vec.x = 0; vec.y = 0; knobEl.style.transform = 'translate(0,0)'; } };
         stickEl.addEventListener('pointerup', release);
         stickEl.addEventListener('pointercancel', release);
@@ -1491,22 +1565,22 @@
       bindStick(moveStick, moveKnob, moveVec, () => movePid, (id) => { movePid = id; });
       bindStick(aimStick, aimKnob, aimVec, () => aimPid, (id) => { aimPid = id; });
 
-      dashBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); dash(p1); });
-      boxBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); placeBox(p1); });
-      wallBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); placeWall(p1); });
-      fireBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); firingTouch = true; fire(p1); });
+      dashBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); dash(p1); });
+      boxBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); placeBox(p1); });
+      wallBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); placeWall(p1); });
+      fireBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); firingTouch = true; fire(p1); });
       window.addEventListener('pointerup', () => { firingTouch = false; mouseDown = false; });
       window.addEventListener('pointercancel', () => { firingTouch = false; mouseDown = false; });
 
       canvas.addEventListener('pointermove', (e) => {
-        if (e.pointerType !== 'mouse' || isTwoPad()) return;
+        if (!usesTouchControls() || e.pointerType !== 'mouse') return;
         const r = canvas.getBoundingClientRect();
         const x = ((e.clientX - r.left) / r.width) * canvas.width + viewOffset.x;
         const y = ((e.clientY - r.top) / r.height) * canvas.height + viewOffset.y;
         p1.aimAngle = Math.atan2(y - p1.y, x - p1.x);
       });
       canvas.addEventListener('pointerdown', (e) => {
-        if (e.pointerType !== 'mouse' || isTwoPad()) return;
+        if (!usesTouchControls() || e.pointerType !== 'mouse') return;
         const r = canvas.getBoundingClientRect();
         const x = ((e.clientX - r.left) / r.width) * canvas.width + viewOffset.x;
         const y = ((e.clientY - r.top) / r.height) * canvas.height + viewOffset.y;
@@ -1518,6 +1592,7 @@
         keys[e.code] = true;
         if (e.code === 'KeyF') { e.preventDefault(); toggleFullscreen(); }
         if (e.code === 'KeyP') { e.preventDefault(); togglePause(); }
+        if (!usesTouchControls()) return;
         if (e.code === 'KeyR') { e.preventDefault(); triggerReload(p1); }
         if (e.code === 'KeyQ') { e.preventDefault(); dash(p1); }
         if (e.code === 'KeyE') { e.preventDefault(); placeBox(p1); }
@@ -1528,20 +1603,38 @@
       document.addEventListener('fullscreenchange', syncFsBtn);
       document.addEventListener('webkitfullscreenchange', syncFsBtn);
       pauseOverlay.addEventListener('click', togglePause);
-      resetOverlay.addEventListener('click', () => resetToStart(true));
+      resetOverlay.addEventListener('click', () => openLobby(false));
 
       modeCols.forEach((col) => {
-        col.addEventListener('click', () => applyModeSelection(col.dataset.mode));
+        col.addEventListener('click', () => {
+          const picked = col.dataset.mode;
+          const idx = MODES.indexOf(picked);
+          if (idx >= 0) modeIdx = idx;
+          modeCols.forEach((c) => c.classList.toggle('selected', c.dataset.mode === picked));
+          if (picked === '1vBot') {
+            modePickerView.style.display = 'none';
+            botInputPicker.classList.add('show');
+          } else {
+            botInput = 'controller';
+            startDrop();
+          }
+        });
       });
-      lobbyDropBtn.onclick = startDrop;
 
-      modeBtn.onclick = () => {
-        if (active) {
-          active = false;
-          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-        }
-        resetToStart(true);
+      backToModesBtn.onclick = () => {
+        botInputPicker.classList.remove('show');
+        modePickerView.style.display = 'block';
       };
+      pickBotController.onclick = () => {
+        botInput = 'controller';
+        startDrop();
+      };
+      pickBotTouch.onclick = () => {
+        botInput = 'touch';
+        startDrop();
+      };
+
+      modeBtn.onclick = () => openLobby(false);
       swapBtn.onclick = () => { swapPads = !swapPads; swapBtn.textContent = swapPads ? 'Pads: Swapped' : 'Swap Pads'; };
       startBtn.onclick = startDrop;
       pauseBtn.onclick = togglePause;
@@ -1559,7 +1652,7 @@
       };
 
       syncFsBtn();
-      applyModeSelection('1vBot');
+      openLobby(false);
     })();
   </script>
 </body>
