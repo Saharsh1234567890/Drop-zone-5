@@ -552,13 +552,14 @@
       let sector = 1, wave = 1, elims = 0, score = 0;
       let p1Hearts = CONFIG.duelHearts, p2Hearts = CONFIG.duelHearts;
       let bots = [], shots = [], walls = [], sparks = [], popups = [];
-      let boost = null, nextBoostIn = 6;
+      let boosts = [], nextBoostIn = 6;
       let recentBoosts = stats.recentBoosts.slice();
       const keys = {};
       let moveVec = { x: 0, y: 0 }, aimVec = { x: 0, y: 0 };
       let movePid = null, aimPid = null, firingTouch = false, mouseDown = false;
       let viewOffset = { x: 0, y: 0 };
       let padPrev = [{}, {}];
+      let rawPadCount = 0;
 
       function isDuelMode() { return matchType === '1v1_pads' || matchType === '1v1_bot'; }
       function isTwoFighterBar() { return matchType === '1v1_pads' || matchType === '1v1_bot' || matchType === '2vBot'; }
@@ -654,7 +655,7 @@
         }
         try {
           if (wrap.requestFullscreen) await wrap.requestFullscreen({ navigationUI: 'hide' });
-          else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+          else if (wrap.webkitRequestFullscreen) await wrap.webkitRequestFullscreen();
           else wrap.classList.add('fs-mode');
         } catch (_) { wrap.classList.add('fs-mode'); }
         syncFsBtn();
@@ -702,12 +703,37 @@
       function getPads() {
         const raw = navigator.getGamepads ? navigator.getGamepads() : [];
         const list = [];
-        for (let i = 0; i < raw.length; i++) if (raw[i] && raw[i].connected) list.push(raw[i]);
-        padStatusEl.textContent = isTwoPad() ? `Pads: ${list.length}/2` : (list.length ? 'Pad: Ready' : 'Pad: Off');
-        padStatusEl.classList.toggle('on', isTwoPad() ? list.length >= 2 : list.length >= 1);
+        for (let i = 0; i < raw.length; i++) {
+          const gp = raw[i];
+          if (gp && gp.connected) list.push(gp);
+        }
+        rawPadCount = list.length;
+        const needTwo = isTwoPad();
+        const ok = needTwo ? list.length >= 2 : list.length >= 1;
+        padStatusEl.textContent = needTwo
+          ? `Pads: ${Math.min(2, list.length)}/2 (raw ${rawPadCount})`
+          : (list.length ? 'Pad: Ready' : 'Pad: Off');
+        padStatusEl.classList.toggle('on', ok);
         if (!swapPads) return [list[0] || null, list[1] || null];
         return [list[1] || null, list[0] || null];
       }
+
+      window.addEventListener('gamepadconnected', (e) => {
+        padPrev = [{}, {}];
+        getPads();
+        addPopup(400, 90, `PAD ${e.gamepad.index + 1} CONNECTED`, '#6ee7b7', 0, -10, 1.2, 13);
+        draw();
+      });
+
+      window.addEventListener('gamepaddisconnected', () => {
+        padPrev = [{}, {}];
+        getPads();
+        draw();
+      });
+
+      setInterval(() => {
+        if (!active || paused) getPads();
+      }, 250);
 
       function pickBoostKind() {
         const last = recentBoosts[recentBoosts.length - 1];
@@ -722,10 +748,26 @@
         return kind;
       }
 
-      function spawnBoost() {
-        const ang = Math.random() * Math.PI * 2;
-        const dist = Math.random() * ringR * 0.62;
-        boost = { x: 400 + Math.cos(ang) * dist, y: 250 + Math.sin(ang) * dist, r: 14, ttl: CONFIG.boostTtl, kind: pickBoostKind() };
+      function spawnBoosts() {
+        const firstKind = pickBoostKind();
+        let secondKind = pickBoostKind();
+        if (secondKind === firstKind) {
+          const pool = ['hp', 'dmg', 'shd'].filter((k) => k !== firstKind);
+          secondKind = pool[Math.floor(Math.random() * pool.length)];
+        }
+        const kinds = [firstKind, secondKind];
+        const baseAng = Math.random() * Math.PI * 2;
+        boosts = kinds.map((kind, idx) => {
+          const ang = baseAng + idx * Math.PI + (Math.random() - 0.5) * 0.6;
+          const dist = (0.28 + Math.random() * 0.34) * ringR;
+          return {
+            x: 400 + Math.cos(ang) * dist,
+            y: 250 + Math.sin(ang) * dist,
+            r: 14,
+            ttl: CONFIG.boostTtl,
+            kind
+          };
+        });
       }
 
       function spawnWave(sec, wav, healBonus = false) {
@@ -888,7 +930,7 @@
         sector = 1; wave = 1; elims = 0; score = 0;
         p1Hearts = CONFIG.duelHearts; p2Hearts = CONFIG.duelHearts;
         shots = []; walls = []; sparks = []; popups = [];
-        boost = null; nextBoostIn = 5.5 + Math.random() * 4;
+        boosts = []; nextBoostIn = 5.5 + Math.random() * 4;
         p1 = makeFighter(1, isTwoFighterBar() ? 260 : 290, 250, 0, '#38bdf8');
         p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
         clockEl.textContent = '08:00';
@@ -898,6 +940,7 @@
         lobbyOverlay.classList.toggle('hidden', !keepLobby);
         if (keepLobby) showLobbyPanel('modes');
         syncControlLayout();
+        getPads();
         bots = [];
         if (hasWaveBots()) spawnWave(1, 1, false);
         else { ringR = 235; waveBannerText = matchType === '1v1_bot' ? '1V1 VS BOT · 3 ♥' : '1V1 DUEL · 3 ♥'; waveBanner = 1.4; }
@@ -978,11 +1021,14 @@
           if (f.bounceCd <= 0) { f.bounceCd = 0.25; burst(400 + nx * ringR, 250 + ny * ringR, '#a855f7', 9); tone(380, 0.08, 'sine', 0.05); }
         }
 
-        if (boost && Math.hypot(f.x - boost.x, f.y - boost.y) < f.r + boost.r + 4) {
-          if (boost.kind === 'dmg') { f.dmgBoostTimer = CONFIG.dmgBoostDur; addPopup(f.x, f.y - 24, '+DMG 8s', '#fde047'); burst(boost.x, boost.y, '#fbbf24', 16); tone(880, 0.14, 'sawtooth', 0.06); }
-          else if (boost.kind === 'shd') { f.shieldHp = CONFIG.maxShd; addPopup(f.x, f.y - 24, '+SHD', '#60a5fa'); burst(boost.x, boost.y, '#60a5fa', 16); tone(690, 0.14, 'sine', 0.07); }
-          else { f.hp = Math.min(CONFIG.maxHp, f.hp + CONFIG.boostHp); addPopup(f.x, f.y - 24, '+40 HP', '#4ade80'); burst(boost.x, boost.y, '#4ade80', 16); tone(760, 0.14, 'sine', 0.08); }
-          boost = null;
+        for (let i = boosts.length - 1; i >= 0; i--) {
+          const b = boosts[i];
+          if (Math.hypot(f.x - b.x, f.y - b.y) < f.r + b.r + 4) {
+            if (b.kind === 'dmg') { f.dmgBoostTimer = CONFIG.dmgBoostDur; addPopup(f.x, f.y - 24, '+DMG 8s', '#fde047'); burst(b.x, b.y, '#fbbf24', 16); tone(880, 0.14, 'sawtooth', 0.06); }
+            else if (b.kind === 'shd') { f.shieldHp = CONFIG.maxShd; addPopup(f.x, f.y - 24, '+SHD', '#60a5fa'); burst(b.x, b.y, '#60a5fa', 16); tone(690, 0.14, 'sine', 0.07); }
+            else { f.hp = Math.min(CONFIG.maxHp, f.hp + CONFIG.boostHp); addPopup(f.x, f.y - 24, '+40 HP', '#4ade80'); burst(b.x, b.y, '#4ade80', 16); tone(760, 0.14, 'sine', 0.08); }
+            boosts.splice(i, 1);
+          }
         }
         if (fireHeld) { if (f.buildMode) placeWall(f); else fire(f); }
       }
@@ -1125,8 +1171,12 @@
           }
         }
 
-        if (!boost) { nextBoostIn -= dt; if (nextBoostIn <= 0) { spawnBoost(); nextBoostIn = CONFIG.boostCdMin + Math.random() * CONFIG.boostCdSpread; } }
-        else { boost.ttl -= dt; if (boost.ttl <= 0) boost = null; }
+        if (boosts.length === 0) {
+          nextBoostIn -= dt;
+          if (nextBoostIn <= 0) { spawnBoosts(); nextBoostIn = CONFIG.boostCdMin + Math.random() * CONFIG.boostCdSpread; }
+        } else {
+          boosts = boosts.filter((b) => (b.ttl -= dt) > 0);
+        }
 
         walls = walls.filter((w) => { w.age += dt; return (w.life -= dt) > 0 && w.hp > 0; });
         shots = shots.filter((s) => {
@@ -1211,13 +1261,13 @@
         ctx.beginPath(); ctx.arc(400, 250, ringR, 0, Math.PI * 2);
         ctx.strokeStyle = ringPulse > 0.05 ? '#38bdf8' : 'rgba(168, 85, 247, 0.85)'; ctx.lineWidth = 5 + ringPulse * 6; ctx.stroke();
 
-        if (boost) {
-          const pal = boost.kind === 'dmg' ? { f: '#f59e0b', s: '#fef08a', t: '#291500', l: 'DMG' }
-            : boost.kind === 'shd' ? { f: '#3b82f6', s: '#bfdbfe', t: '#eff6ff', l: 'SHD' }
+        for (const b of boosts) {
+          const pal = b.kind === 'dmg' ? { f: '#f59e0b', s: '#fef08a', t: '#291500', l: 'DMG' }
+            : b.kind === 'shd' ? { f: '#3b82f6', s: '#bfdbfe', t: '#eff6ff', l: 'SHD' }
             : { f: '#22c55e', s: '#bbf7d0', t: '#052e16', l: '+HP' };
-          ctx.beginPath(); ctx.arc(boost.x, boost.y, boost.r, 0, Math.PI * 2);
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
           ctx.fillStyle = pal.f; ctx.fill(); ctx.strokeStyle = pal.s; ctx.lineWidth = 2.5; ctx.stroke();
-          ctx.fillStyle = pal.t; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pal.l, boost.x, boost.y + 0.5);
+          ctx.fillStyle = pal.t; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pal.l, b.x, b.y + 0.5);
         }
 
         for (const w of walls) {
@@ -1359,7 +1409,7 @@
       pickController.onclick = () => { inputMode = 'controller'; startDrop(); };
 
       modeBtn.onclick = () => resetToStart(true);
-      swapBtn.onclick = () => { swapPads = !swapPads; swapBtn.textContent = swapPads ? 'Pads: Swapped' : 'Swap Pads'; };
+      swapBtn.onclick = () => { swapPads = !swapPads; swapBtn.textContent = swapPads ? 'Pads: Swapped' : 'Swap Pads'; getPads(); };
       startBtn.onclick = startDrop;
       pauseBtn.onclick = togglePause;
       fsBtn.onclick = toggleFullscreen;
