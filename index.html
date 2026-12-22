@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v21)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v23)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -329,7 +329,7 @@
                 <ul class="mode-list">
                   <li><strong>Next step:</strong> Bot or Other Player</li>
                   <li><strong>Lives:</strong> 3 hearts each (♥♥♥)</li>
-                  <li><strong>Win:</strong> Last striker with hearts left</li>
+                  <li><strong>Orbs:</strong> 0.8s spot marker before drop</li>
                 </ul>
               </div>
               <div class="mode-cta">Click for Bot / Other Player</div>
@@ -361,11 +361,11 @@
           <div class="sub-grid">
             <button type="button" class="input-choice" id="pickDuelBot">
               <strong>Bot</strong>
-              <span>Next: Touchscreen or Controller. 1v1 against a smarter human-like bot with 3 hearts each.</span>
+              <span>Next: Touchscreen or Controller. Smart bot, 3 hearts, and 0.8s orb drop markers.</span>
             </button>
             <button type="button" class="input-choice" id="pickDuelOther">
               <strong>Other Player</strong>
-              <span>Next: Touchscreen or Controller. Clean heart-break resets, final-heart ring tighten, and orb telegraphs.</span>
+              <span>Next: Touchscreen or Controller. Heart-break resets, final-heart ring, and 0.8s orb markers.</span>
             </button>
           </div>
         </div>
@@ -427,8 +427,8 @@
     <div class="lock" id="lockCard"></div>
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Skill:</strong> 3-bullet fan spray · 5 shots · 0.5s auto-reload · Active Reload (R/X) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
-      <strong>Xbox:</strong> L-Stick move · L3 dash · R-Stick aim · RT fire · X reload · RB wall · LB box · B build · Y fullscreen · View pause · <strong>Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
+      <strong>Skill:</strong> 3-bullet fan spray · 5 shots · 0.5s auto-reload · Active Reload (R) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
+      <strong>Xbox:</strong> L-Stick move · R-Stick aim · RT fire · B wall · X box · Y dash · LB/RB reload · R3 fullscreen · View pause · <strong>Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
     </div>
   </div>
 
@@ -442,7 +442,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v21',
+        storage: 'drop_zone_5_v23',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -535,7 +535,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v20') || localStorage.getItem('drop_zone_5_v19') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v22') || localStorage.getItem('drop_zone_5_v21') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -778,8 +778,9 @@
             kind
           };
         });
-        if (isHumanDuel()) {
+        if (isDuelMode()) {
           pendingBoosts = spawned.map((b) => ({ ...b, delay: CONFIG.orbTelegraphSec }));
+          tone(540, 0.08, 'sine', 0.04);
         } else {
           boosts = spawned;
         }
@@ -1080,17 +1081,17 @@
         }
 
         let moveTargetX = null, moveTargetY = null;
-        if (boosts.length > 0) {
-          const b = boosts[0];
-          const bDistBot = Math.hypot(b.x - p2.x, b.y - p2.y);
-          const bDistP1 = Math.hypot(b.x - p1.x, b.y - p1.y);
+        const orbRef = boosts[0] || pendingBoosts[0];
+        if (orbRef) {
+          const bDistBot = Math.hypot(orbRef.x - p2.x, orbRef.y - p2.y);
+          const bDistP1 = Math.hypot(orbRef.x - p1.x, orbRef.y - p1.y);
           const wantsOrb =
-            (b.kind === 'hp' && p2.hp < CONFIG.maxHp * 0.8) ||
-            (b.kind === 'shd' && p2.shieldHp < 15) ||
-            (b.kind === 'dmg' && bDistBot < bDistP1 + 40);
+            (orbRef.kind === 'hp' && p2.hp < CONFIG.maxHp * 0.8) ||
+            (orbRef.kind === 'shd' && p2.shieldHp < 15) ||
+            (orbRef.kind === 'dmg' && bDistBot < bDistP1 + 40);
           if (wantsOrb && bDistBot < 220) {
-            moveTargetX = b.x;
-            moveTargetY = b.y;
+            moveTargetX = orbRef.x;
+            moveTargetY = orbRef.y;
           }
         }
 
@@ -1174,7 +1175,7 @@
         const ax = deadzone(gp.axes[2] ?? 0), ay = deadzone(gp.axes[3] ?? 0);
         const pressed = (idx) => Boolean(gp.buttons[idx] && gp.buttons[idx].pressed);
         const rt = pressed(7) || ((gp.buttons[7] && gp.buttons[7].value) || 0) > 0.35;
-        if (pressed(3) && !prev.y) toggleFullscreen();
+        if (pressed(11) && !prev.r3) toggleFullscreen();
         if (pressed(8) && !prev.view) togglePause();
         if (pressed(9) && !prev.menu && !active) {
           if (!lobbyOverlay.classList.contains('hidden')) startDrop();
@@ -1182,14 +1183,13 @@
           else startDrop();
         }
         if (active && !paused && roundResetTimer <= 0 && !f.downed && f.hp > 0) {
-          if (pressed(10) && !prev.l3) dash(f);
-          if (pressed(2) && !prev.x) triggerReload(f);
-          if (pressed(1) && !prev.b) f.buildMode = !f.buildMode;
-          if (pressed(5) && !prev.rb) { placeWall(f); f.buildMode = false; }
-          if (pressed(4) && !prev.lb) { placeBox(f); f.buildMode = false; }
+          if (pressed(3) && !prev.y) dash(f);
+          if (pressed(1) && !prev.b) { placeWall(f); f.buildMode = false; }
+          if (pressed(2) && !prev.x) { placeBox(f); f.buildMode = false; }
+          if ((pressed(4) && !prev.lb) || (pressed(5) && !prev.rb)) triggerReload(f);
         }
-        prev.y = pressed(3); prev.view = pressed(8); prev.menu = pressed(9);
-        prev.l3 = pressed(10); prev.x = pressed(2); prev.b = pressed(1); prev.rb = pressed(5); prev.lb = pressed(4);
+        prev.r3 = pressed(11); prev.view = pressed(8); prev.menu = pressed(9);
+        prev.y = pressed(3); prev.b = pressed(1); prev.x = pressed(2); prev.lb = pressed(4); prev.rb = pressed(5);
         return { mx, my, ax, ay, fire: rt };
       }
 
@@ -1293,7 +1293,8 @@
             pb.delay -= dt;
             if (pb.delay <= 0) {
               boosts.push({ x: pb.x, y: pb.y, r: pb.r, ttl: pb.ttl, kind: pb.kind });
-              burst(pb.x, pb.y, pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80'), 10);
+              burst(pb.x, pb.y, pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80'), 14);
+              tone(740, 0.08, 'triangle', 0.05);
               pendingBoosts.splice(i, 1);
             }
           }
@@ -1393,17 +1394,26 @@
         ctx.stroke();
 
         for (const pb of pendingBoosts) {
-          const pct = 1 - pb.delay / CONFIG.orbTelegraphSec;
+          const pct = Math.max(0, Math.min(1, 1 - pb.delay / CONFIG.orbTelegraphSec));
           const col = pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80');
+          ctx.save();
           ctx.beginPath();
           ctx.arc(pb.x, pb.y, pb.r + 18 * (1 - pct), 0, Math.PI * 2);
           ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.35 + pct * 0.65;
+          ctx.globalAlpha = 0.45 + pct * 0.55;
           ctx.lineWidth = 2.5;
-          ctx.setLineDash([4, 4]);
+          ctx.setLineDash([5, 4]);
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.moveTo(pb.x - 7, pb.y); ctx.lineTo(pb.x + 7, pb.y);
+          ctx.moveTo(pb.x, pb.y - 7); ctx.lineTo(pb.x, pb.y + 7);
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 10px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`ORB ${pb.delay.toFixed(1)}s`, pb.x, pb.y - pb.r - 12);
+          ctx.restore();
         }
 
         for (const b of boosts) {
@@ -1561,7 +1571,7 @@
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v21-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v23-stats.json'; a.click();
       };
       clearBtn.onclick = () => {
         if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Confirm Clear'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500); return; }
