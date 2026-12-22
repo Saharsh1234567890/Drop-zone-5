@@ -276,7 +276,7 @@
             <span>SHD <strong id="p1ShdText">0/45</strong></span>
             <span class="shd-bar"><span class="shd-fill" id="p1ShdFill"></span></span>
           </div>
-          <span>Ammo <strong id="ammo">5/5 · ∞</strong></span>
+          <span>Ammo <strong id="ammo">5/5</strong></span>
           <span>Builds <strong id="builds">3</strong></span>
         </div>
 
@@ -291,7 +291,7 @@
             <span>SHD <strong id="p2ShdText">0/45</strong></span>
             <span class="shd-bar p2shd"><span class="shd-fill p2shd-fill" id="p2ShdFill"></span></span>
           </div>
-          <span>Ammo <strong id="p2Ammo">5/5 · ∞</strong></span>
+          <span>Ammo <strong id="p2Ammo">5/5</strong></span>
           <span>Builds <strong id="p2Builds">3</strong></span>
         </div>
       </div>
@@ -427,7 +427,7 @@
     <div class="lock" id="lockCard"></div>
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Skill:</strong> 3-shot forward spray · 5/mag · 0.5s gap (∞ reloads) · Active Reload (R/X in gold arc) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
+      <strong>Skill:</strong> 3-bullet fan spray · 5 shots · 0.5s auto-reload · Active Reload (R/X) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
       <strong>Xbox:</strong> L-Stick move · L3 dash · R-Stick aim · RT fire · X reload · RB wall · LB box · B build · Y fullscreen · View pause · <strong>Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
     </div>
   </div>
@@ -685,8 +685,8 @@
 
         gunStatusEl.textContent = p1.overheated ? 'Gun: VENT!' : (p1.dmgBoostTimer > 0 ? `Gun: +DMG (${Math.ceil(p1.dmgBoostTimer)}s)` : 'Gun: Base');
         gunStatusEl.classList.toggle('boosted', p1.dmgBoostTimer > 0 || p1.overheated);
-        ammoEl.textContent = p1.reloadTimer > 0 ? 'GAP 0.5s' : `${p1.ammo}/${CONFIG.magSize} · ∞`;
-        p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'GAP 0.5s' : `${p2.ammo}/${CONFIG.magSize} · ∞`;
+        ammoEl.textContent = p1.reloadTimer > 0 ? 'RLD' : `${p1.ammo}/${CONFIG.magSize}`;
+        p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'RLD' : `${p2.ammo}/${CONFIG.magSize}`;
         buildsEl.textContent = p1.builds;
         p2BuildsEl.textContent = p2.builds;
         if (matchType === '1vBot') modeStatusEl.textContent = p1.buildMode ? 'Build Mode' : `1vBot · ${inputMode === 'touch' ? 'Touch' : 'Pad'}`;
@@ -873,7 +873,7 @@
         f.heat = Math.min(100, f.heat + 22);
         if (f.heat >= 100) { f.overheated = true; addPopup(f.x, f.y - 28, 'OVERHEAT!', '#f97316'); tone(210, 0.16, 'sawtooth', 0.06); }
         const dmg = 12 + (boosted ? 6 : 0);
-        const fanAngle = 0.16;
+        const fanAngle = 0.18;
         for (const off of [-fanAngle, 0, fanAngle]) {
           const ang = f.aimAngle + off;
           shots.push({
@@ -885,7 +885,7 @@
           });
         }
         f.vx -= Math.cos(f.aimAngle) * 42; f.vy -= Math.sin(f.aimAngle) * 42;
-        if (f.ammo === 0) triggerReload(f);
+        if (f.ammo <= 0) triggerReload(f);
         tone(boosted ? 660 : 480, 0.06, 'triangle', 0.05);
       }
 
@@ -1005,6 +1005,7 @@
         f.buildRegen += dt; if (f.buildRegen >= 4.5 && f.builds < 4) { f.buildRegen = 0; f.builds += 1; }
         if (f.dmgBoostTimer > 0) f.dmgBoostTimer = Math.max(0, f.dmgBoostTimer - dt);
         if (f.reloadTimer > 0) { f.reloadTimer -= dt; if (f.reloadTimer <= 0) { f.reloadTimer = 0; f.ammo = CONFIG.magSize; } }
+        else if (f.ammo <= 0) { triggerReload(f); }
 
         const mag = Math.hypot(mx, my);
         if (mag > 1) { mx /= mag; my /= mag; }
