@@ -276,7 +276,7 @@
             <span>SHD <strong id="p1ShdText">0/45</strong></span>
             <span class="shd-bar"><span class="shd-fill" id="p1ShdFill"></span></span>
           </div>
-          <span>Ammo <strong id="ammo">5/5 · 4R</strong></span>
+          <span>Ammo <strong id="ammo">5/5 · ∞</strong></span>
           <span>Builds <strong id="builds">3</strong></span>
         </div>
 
@@ -291,7 +291,7 @@
             <span>SHD <strong id="p2ShdText">0/45</strong></span>
             <span class="shd-bar p2shd"><span class="shd-fill p2shd-fill" id="p2ShdFill"></span></span>
           </div>
-          <span>Ammo <strong id="p2Ammo">5/5 · 4R</strong></span>
+          <span>Ammo <strong id="p2Ammo">5/5 · ∞</strong></span>
           <span>Builds <strong id="p2Builds">3</strong></span>
         </div>
       </div>
@@ -427,7 +427,7 @@
     <div class="lock" id="lockCard"></div>
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Skill:</strong> 5-shot spray mag · 4 reloads/round · Active Reload (R/X in gold arc) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
+      <strong>Skill:</strong> 3-shot forward spray · 5/mag · 0.5s gap (∞ reloads) · Active Reload (R/X in gold arc) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
       <strong>Xbox:</strong> L-Stick move · L3 dash · R-Stick aim · RT fire · X reload · RB wall · LB box · B build · Y fullscreen · View pause · <strong>Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
     </div>
   </div>
@@ -447,8 +447,7 @@
         maxShd: 45,
         duelHearts: 3,
         magSize: 5,
-        maxReloads: 4,
-        reloadSec: 1.2,
+        reloadSec: 0.5,
         fumbleSec: 0.35,
         dmgBoostDur: 8,
         boostHp: 40,
@@ -599,11 +598,11 @@
         inputPicker.classList.toggle('show', panel === 'input');
       }
 
-      function makeFighter(id, x, y, aimAngle, color, reloadsLeft = CONFIG.maxReloads) {
+      function makeFighter(id, x, y, aimAngle, color) {
         return {
           id, x, y, vx: 0, vy: 0, r: 14, color,
           hp: CONFIG.maxHp, shieldHp: 0, dmgBoostTimer: 0,
-          ammo: CONFIG.magSize, reloadsLeft,
+          ammo: CONFIG.magSize,
           reloadTimer: 0, reloadDur: CONFIG.reloadSec, reloadAttempted: false,
           heat: 0, overheated: false, fireCd: 0, spread: 0,
           builds: 3, buildRegen: 0, lastBuildAge: 99, buildMode: false,
@@ -686,8 +685,8 @@
 
         gunStatusEl.textContent = p1.overheated ? 'Gun: VENT!' : (p1.dmgBoostTimer > 0 ? `Gun: +DMG (${Math.ceil(p1.dmgBoostTimer)}s)` : 'Gun: Base');
         gunStatusEl.classList.toggle('boosted', p1.dmgBoostTimer > 0 || p1.overheated);
-        ammoEl.textContent = p1.reloadTimer > 0 ? `RLD (${p1.reloadsLeft}R)` : `${p1.ammo}/${CONFIG.magSize} · ${p1.reloadsLeft}R`;
-        p2AmmoEl.textContent = p2.reloadTimer > 0 ? `RLD (${p2.reloadsLeft}R)` : `${p2.ammo}/${CONFIG.magSize} · ${p2.reloadsLeft}R`;
+        ammoEl.textContent = p1.reloadTimer > 0 ? 'GAP 0.5s' : `${p1.ammo}/${CONFIG.magSize} · ∞`;
+        p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'GAP 0.5s' : `${p2.ammo}/${CONFIG.magSize} · ∞`;
         buildsEl.textContent = p1.builds;
         p2BuildsEl.textContent = p2.builds;
         if (matchType === '1vBot') modeStatusEl.textContent = p1.buildMode ? 'Build Mode' : `1vBot · ${inputMode === 'touch' ? 'Touch' : 'Pad'}`;
@@ -813,7 +812,7 @@
           if (f.reloadAttempted) return;
           f.reloadAttempted = true;
           const pct = 1 - f.reloadTimer / f.reloadDur;
-          if (pct >= 0.48 && pct <= 0.68) {
+          if (pct >= 0.45 && pct <= 0.72) {
             f.reloadTimer = 0; f.ammo = CONFIG.magSize; f.heat = 0; f.overheated = false; f.spread = 0;
             addPopup(f.x, f.y - 26, 'PERFECT!', '#fde047'); tone(880, 0.08, 'triangle', 0.06);
           } else {
@@ -823,14 +822,8 @@
           return;
         }
         if (f.ammo >= CONFIG.magSize) return;
-        if (f.reloadsLeft <= 0) {
-          addPopup(f.x, f.y - 26, 'NO RELOADS!', '#fb7185');
-          tone(160, 0.08, 'sawtooth', 0.04);
-          return;
-        }
-        f.reloadsLeft -= 1;
         f.reloadDur = CONFIG.reloadSec; f.reloadTimer = CONFIG.reloadSec; f.reloadAttempted = false;
-        tone(340, 0.08, 'sine', 0.04);
+        tone(340, 0.06, 'sine', 0.04);
       }
 
       function dash(f) {
@@ -876,24 +869,23 @@
         if (f.ammo <= 0) { triggerReload(f); return; }
         f.ammo -= 1;
         const boosted = f.dmgBoostTimer > 0;
-        f.fireCd = boosted ? 0.24 : 0.29;
-        f.heat = Math.min(100, f.heat + 26);
+        f.fireCd = boosted ? 0.22 : 0.26;
+        f.heat = Math.min(100, f.heat + 22);
         if (f.heat >= 100) { f.overheated = true; addPopup(f.x, f.y - 28, 'OVERHEAT!', '#f97316'); tone(210, 0.16, 'sawtooth', 0.06); }
-        const dmg = 13 + (boosted ? 7 : 0);
-        const baseSpread = 0.015 + f.spread;
-        for (const s of [-baseSpread, 0, baseSpread]) {
-          const jitter = (Math.random() - 0.5) * baseSpread;
+        const dmg = 12 + (boosted ? 6 : 0);
+        const fanAngle = 0.16;
+        for (const off of [-fanAngle, 0, fanAngle]) {
+          const ang = f.aimAngle + off;
           shots.push({
             owner: f.id, color: f.color, fromPlayer: true, dmg, boosted,
-            x: f.x + Math.cos(f.aimAngle) * 18, y: f.y + Math.sin(f.aimAngle) * 18,
-            vx: Math.cos(f.aimAngle + s + jitter) * (boosted ? 780 : 710),
-            vy: Math.sin(f.aimAngle + s + jitter) * (boosted ? 780 : 710),
-            life: 0.72
+            x: f.x + Math.cos(ang) * 18, y: f.y + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * (boosted ? 760 : 690),
+            vy: Math.sin(ang) * (boosted ? 760 : 690),
+            life: 0.78
           });
         }
-        f.spread = Math.min(0.16, f.spread + 0.045);
-        f.vx -= Math.cos(f.aimAngle) * 44; f.vy -= Math.sin(f.aimAngle) * 44;
-        if (f.ammo === 0 && f.reloadsLeft > 0) triggerReload(f);
+        f.vx -= Math.cos(f.aimAngle) * 42; f.vy -= Math.sin(f.aimAngle) * 42;
+        if (f.ammo === 0) triggerReload(f);
         tone(boosted ? 660 : 480, 0.06, 'triangle', 0.05);
       }
 
@@ -913,13 +905,13 @@
           if (f.id === 1) {
             p1Hearts = Math.max(0, p1Hearts - 1);
             if (p1Hearts > 0) {
-              Object.assign(f, makeFighter(1, 260, 250, 0, '#38bdf8', f.reloadsLeft), { invuln: 1.2 });
+              Object.assign(f, makeFighter(1, 260, 250, 0, '#38bdf8'), { invuln: 1.2 });
               addPopup(f.x, f.y - 28, `P1: ${p1Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
             }
           } else {
             p2Hearts = Math.max(0, p2Hearts - 1);
             if (p2Hearts > 0) {
-              Object.assign(f, makeFighter(2, 540, 250, Math.PI, '#fb923c', f.reloadsLeft), { invuln: 1.2 });
+              Object.assign(f, makeFighter(2, 540, 250, Math.PI, '#fb923c'), { invuln: 1.2 });
               addPopup(f.x, f.y - 28, `P2: ${p2Hearts} ♥ LEFT`, '#fda4af', 0, -24, 1.2, 14);
             }
           }
@@ -1254,7 +1246,7 @@
         if (f.reloadTimer > 0) {
           const pct = Math.max(0, Math.min(1, 1 - f.reloadTimer / f.reloadDur));
           ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(f.x - 20, f.y + f.r + 8, 40, 5);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.85)'; ctx.fillRect(f.x - 20 + 40 * 0.48, f.y + f.r + 8, 40 * 0.2, 5);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.85)'; ctx.fillRect(f.x - 20 + 40 * 0.45, f.y + f.r + 8, 40 * 0.27, 5);
           ctx.fillStyle = '#f8fafc'; ctx.fillRect(f.x - 20 + 40 * pct - 1.5, f.y + f.r + 7, 3, 7);
         }
         ctx.beginPath(); ctx.moveTo(f.x + Math.cos(f.aimAngle) * 16, f.y + Math.sin(f.aimAngle) * 16); ctx.lineTo(f.x + Math.cos(f.aimAngle) * 34, f.y + Math.sin(f.aimAngle) * 34);
