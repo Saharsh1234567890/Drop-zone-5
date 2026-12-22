@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v20)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -361,7 +361,7 @@
           <div class="sub-grid">
             <button type="button" class="input-choice" id="pickDuelBot">
               <strong>Bot</strong>
-              <span>Next: Touchscreen or Controller. 1v1 against 1 bot striker with 3 hearts each.</span>
+              <span>Next: Touchscreen or Controller. 1v1 against a smarter human-like bot with 3 hearts each.</span>
             </button>
             <button type="button" class="input-choice" id="pickDuelOther">
               <strong>Other Player</strong>
@@ -396,7 +396,7 @@
         <span class="pause-sub">Tap, press P, or hit View on Xbox to resume</span>
       </div>
       <div class="reset-overlay" id="resetOverlay" role="button" tabindex="0" aria-label="Reset">
-        <span class="reset-word" id="resetWord">Round Over</span>
+        <span class="reset-word" id="resetWord">Game up</span>
         <span class="pause-sub" id="resetSub">Tap to return to mode picker</span>
       </div>
       <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
@@ -442,7 +442,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v19',
+        storage: 'drop_zone_5_v20',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -532,7 +532,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v19') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -962,25 +962,26 @@
         clearTouchAndPointerInputs();
         pauseOverlay.classList.remove('show'); pauseBtn.textContent = 'Pause';
         startBtn.textContent = matchType === '1vBot' ? 'Drop In (8-Min Cap)' : 'Start Match';
+        const outcomeText = winner === 1 ? 'P1 won' : (winner === 2 ? 'P2 won' : 'Game up');
         if (isDuelMode()) {
           if (winner === 1) stats.p1Wins += 1;
           if (winner === 2) stats.p2Wins += 1;
           saveStats();
-          resetWord.textContent = winner === 1 ? 'P1 won' : (winner === 2 ? 'P2 won' : 'Draw');
+          resetWord.textContent = outcomeText;
           resetSub.textContent = `${reason} · Tap for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Duel Wins: P1 <strong>${stats.p1Wins}</strong> — P2 <strong>${stats.p2Wins}</strong>.`;
         } else if (matchType === '2vBot') {
           stats.drops += 1; stats.totalElims += elims;
           if (score > stats.coopBest) stats.coopBest = score;
           saveStats();
-          resetWord.textContent = 'Round Over';
+          resetWord.textContent = outcomeText;
           resetSub.textContent = `Co-op Score ${score} · Best ${stats.coopBest} · Tap for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Co-op Best: <strong>${stats.coopBest}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong>.`;
         } else {
           stats.drops += 1; stats.totalElims += elims;
           if (score > stats.best) stats.best = score;
           saveStats();
-          resetWord.textContent = 'Round Over';
+          resetWord.textContent = outcomeText;
           resetSub.textContent = `Score ${score} · Best ${stats.best} · Tap for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Best: <strong>${stats.best}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong> · Drops: ${stats.drops}.`;
         }
@@ -1039,17 +1040,95 @@
 
       function updateDuelBot(dt) {
         if (p2.hp <= 0 || p2Hearts <= 0) return;
-        const toP = Math.atan2(p1.y - p2.y, p1.x - p2.x);
-        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1;
+
+        const dx = p1.x - p2.x, dy = p1.y - p2.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const toP = Math.atan2(dy, dx);
+        const fromCenter = Math.hypot(p2.x - 400, p2.y - 250);
+        const ringDanger = fromCenter > ringR - 46;
+
+        let aimTarget = toP;
+        const p1Low = p1.hp < CONFIG.maxHp * 0.45;
+        const p2Low = p2.hp < CONFIG.maxHp * 0.42;
+
         p2.aiStrafeTimer -= dt;
-        if (p2.aiStrafeTimer <= 0) { p2.aiStrafeDir *= -1; p2.aiStrafeTimer = 0.7 + Math.random() * 1.0; }
-        const radial = dist > 230 ? 0.65 : (dist < 125 ? -0.55 : 0.08);
-        const mx = Math.cos(toP) * radial - Math.sin(toP) * p2.aiStrafeDir * 0.85;
-        const my = Math.sin(toP) * radial + Math.cos(toP) * p2.aiStrafeDir * 0.85;
+        if (p2.aiStrafeTimer <= 0) {
+          p2.aiStrafeDir = Math.random() < 0.7 ? -p2.aiStrafeDir : p2.aiStrafeDir;
+          p2.aiStrafeTimer = 0.35 + Math.random() * 0.65;
+        }
+
+        let moveTargetX = null, moveTargetY = null;
+        if (boosts.length > 0) {
+          const b = boosts[0];
+          const bDistBot = Math.hypot(b.x - p2.x, b.y - p2.y);
+          const bDistP1 = Math.hypot(b.x - p1.x, b.y - p1.y);
+          const wantsOrb =
+            (b.kind === 'hp' && p2.hp < CONFIG.maxHp * 0.8) ||
+            (b.kind === 'shd' && p2.shieldHp < 15) ||
+            (b.kind === 'dmg' && bDistBot < bDistP1 + 40);
+          if (wantsOrb && bDistBot < 220) {
+            moveTargetX = b.x;
+            moveTargetY = b.y;
+          }
+        }
+
+        let mx = 0, my = 0;
+        if (moveTargetX !== null) {
+          const orbAng = Math.atan2(moveTargetY - p2.y, moveTargetX - p2.x);
+          mx = Math.cos(orbAng) * 0.95;
+          my = Math.sin(orbAng) * 0.95;
+        } else {
+          const idealDist = p2Low ? 250 : (p1Low || p2.dmgBoostTimer > 0 ? 155 : 205);
+          const radial = dist > idealDist + 28 ? 0.65 : (dist < idealDist - 28 ? -0.6 : 0.05);
+          mx = Math.cos(toP) * radial - Math.sin(toP) * p2.aiStrafeDir * 0.88;
+          my = Math.sin(toP) * radial + Math.cos(toP) * p2.aiStrafeDir * 0.88;
+        }
+
+        if (ringDanger) {
+          const toCenter = Math.atan2(250 - p2.y, 400 - p2.x);
+          mx = mx * 0.45 + Math.cos(toCenter) * 0.85;
+          my = my * 0.45 + Math.sin(toCenter) * 0.85;
+        }
+
+        const p1FreshWall = walls.some((w) => w.owner === 1 && w.age <= CONFIG.parryWindow + 0.08 && Math.hypot(w.x - p2.x, w.y - p2.y) < 160);
+        const blockedByWall = walls.some((w) => w.owner === 1 && Math.hypot(w.x - (p2.x + Math.cos(toP) * 55), w.y - (p2.y + Math.sin(toP) * 55)) < 36);
+
+        const threat = shots.find((s) => s.owner === 1 && Math.hypot(s.x - p2.x, s.y - p2.y) < 110);
+        if (threat) {
+          if (p2.dashCd <= 0 && Math.random() < 0.08) {
+            const dodgeAng = Math.atan2(threat.vy, threat.vx) + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+            p2.vx = Math.cos(dodgeAng) * 420;
+            p2.vy = Math.sin(dodgeAng) * 420;
+            dash(p2);
+          } else if (p2.builds > 0 && p2.lastBuildAge > 1.35 && Math.random() < 0.06) {
+            p2.aimAngle = Math.atan2(threat.y - p2.y, threat.x - p2.x);
+            placeWall(p2);
+          }
+        }
+
+        if (!threat && p2.builds >= 2 && dist < 135 && p2.lastBuildAge > 2.2 && Math.random() < 0.015) {
+          p2.aimAngle = toP;
+          placeBox(p2);
+        }
+
         p2.aiFireCd -= dt;
         let wantFire = false;
-        if (p2.aiFireCd <= 0) { p2.aiFireCd = 0.72 + Math.random() * 0.55; wantFire = true; }
-        updateFighter(p2, mx, my, Math.cos(toP), Math.sin(toP), wantFire, dt);
+        if (p2.aiFireCd <= 0) {
+          if (p1FreshWall) {
+            p2.aiFireCd = 0.28 + Math.random() * 0.2;
+          } else if (blockedByWall) {
+            p2.aiStrafeDir = -p2.aiStrafeDir;
+            p2.aiFireCd = 0.22;
+          } else if (dist < 360) {
+            aimTarget = toP + (Math.random() - 0.5) * 0.14;
+            wantFire = true;
+            p2.aiFireCd = 0.42 + Math.random() * 0.48;
+          } else {
+            p2.aiFireCd = 0.2;
+          }
+        }
+
+        updateFighter(p2, mx, my, Math.cos(aimTarget), Math.sin(aimTarget), wantFire, dt);
       }
 
       function handleRevive(dt) {
@@ -1323,9 +1402,9 @@
         if (rem <= 0) {
           if (isDuelMode()) {
             const w = p1Hearts === p2Hearts ? 0 : (p1Hearts > p2Hearts ? 1 : 2);
-            return endRound(w === 0 ? 'Time up — draw' : (w === 1 ? 'P1 won' : 'P2 won'), w);
+            return endRound(w === 0 ? 'Time up — game up' : (w === 1 ? 'P1 won' : 'P2 won'), w);
           }
-          return endRound('8-minute cap reached — break locked', 0);
+          return endRound('8-minute cap reached — game up', 0);
         }
         const sec = Math.max(0, Math.ceil(rem / 1000));
         const mm = String(Math.floor(sec / 60)).padStart(2, '0'), ss = String(sec % 60).padStart(2, '0');
@@ -1420,7 +1499,7 @@
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v20-stats.json'; a.click();
       };
       clearBtn.onclick = () => {
         if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Confirm Clear'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500); return; }
