@@ -536,7 +536,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v12',
+        storage: 'drop_zone_5_v13',
         maxHp: 130,
         maxShd: 45,
         magSize: 4,
@@ -687,8 +687,8 @@
         bestEl.textContent = gameMode() === '2vBot' ? stats.coopBest : stats.best;
       }
 
-      function addPopup(x, y, text, color) {
-        popups.push({ x, y, text, color: color || '#f8fafc', life: 0.72, vy: -42 });
+      function addPopup(x, y, text, color, vx = 0, vy = -42, life = 0.72, size = 11) {
+        popups.push({ x, y, text, color: color || '#f8fafc', life, maxLife: life, vx, vy, size });
       }
 
       function tone(freq, dur, type, vol) {
@@ -958,7 +958,10 @@
           rem -= abs;
         }
         if (rem > 0) f.hp = Math.max(0, f.hp - rem);
-        addPopup(f.x, f.y - 22, `-${Math.round(dmg)}`, '#fda4af');
+        const shown = Math.round(dmg);
+        const fx = f.x + Math.cos(f.aimAngle) * 34;
+        const fy = f.y + Math.sin(f.aimAngle) * 34;
+        addPopup(fx, fy, `-${shown}`, '#ff4d6d', Math.cos(f.aimAngle) * 16, Math.sin(f.aimAngle) * 16 - 14, 0.9, 15);
         shake = 7;
         burst(f.x, f.y, '#fb7185', 9);
         tone(150, 0.09, 'sawtooth', 0.06);
@@ -966,7 +969,7 @@
           f.downed = true;
           f.downedTimer = CONFIG.downedSec;
           f.reviveProg = 0;
-          addPopup(f.x, f.y - 36, 'DOWNED!', '#f43f5e');
+          addPopup(f.x + Math.cos(f.aimAngle) * 34, f.y + Math.sin(f.aimAngle) * 34 - 16, 'DOWNED!', '#f43f5e', 0, -20, 1.0, 13);
         }
       }
 
@@ -1333,13 +1336,13 @@
         });
 
         sparks = sparks.filter((p) => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
-        popups = popups.filter((p) => { p.y += p.vy * dt; return (p.life -= dt) > 0; });
+        popups = popups.filter((p) => { p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
         ringPulse = Math.max(0, ringPulse - dt * 2.8);
         shake = Math.max(0, shake - dt * 30);
         syncHud();
       }
 
-      function drawFighter(f, label) {
+      function drawFighter(f) {
         if (f.hp <= 0 && !f.downed) return;
         if (f.downed) {
           ctx.beginPath(); ctx.arc(f.x, f.y, CONFIG.reviveRadius, 0, Math.PI * 2);
@@ -1351,8 +1354,6 @@
           }
           ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fillStyle = '#64748b'; ctx.fill();
-          ctx.fillStyle = '#fecaca'; ctx.font = '800 9px system-ui, sans-serif';
-          ctx.textAlign = 'center'; ctx.fillText(`DOWN ${Math.ceil(f.downedTimer)}s`, f.x, f.y - f.r - 12);
           return;
         }
 
@@ -1379,18 +1380,6 @@
         ctx.lineTo(f.x + Math.cos(f.aimAngle) * 34, f.y + Math.sin(f.aimAngle) * 34);
         ctx.strokeStyle = f.overheated ? '#f97316' : (f.buildMode ? '#22d3ee' : (f.dmgBoostTimer > 0 ? '#fbbf24' : '#facc15'));
         ctx.lineWidth = 3; ctx.stroke();
-
-        const hpPct = Math.max(0, f.hp / CONFIG.maxHp);
-        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(f.x - 18, f.y - f.r - 12, 36, 4);
-        ctx.fillStyle = f.id === 1 ? '#38bdf8' : '#fb923c'; ctx.fillRect(f.x - 18, f.y - f.r - 12, 36 * hpPct, 4);
-        if (f.heat > 5) {
-          ctx.fillStyle = f.overheated ? '#ef4444' : '#fbbf24';
-          ctx.fillRect(f.x - 18, f.y - f.r - 7, 36 * (f.heat / 100), 2);
-        }
-        if (isTwoPad()) {
-          ctx.fillStyle = '#f8fafc'; ctx.font = '700 9.5px system-ui, sans-serif';
-          ctx.textAlign = 'center'; ctx.fillText(label, f.x, f.y - f.r - 17);
-        }
       }
 
       function draw() {
@@ -1429,14 +1418,11 @@
               ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 6, 0, Math.PI * 2);
               ctx.strokeStyle = `rgba(254, 240, 138, ${b.telegraph * 0.9})`; ctx.lineWidth = 2.2; ctx.stroke();
             }
-            const pct = Math.max(0, b.hp / b.maxHp);
-            ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(b.x - 16, b.y - b.r - 9, 32, 4);
-            ctx.fillStyle = b.warden ? '#fde047' : '#34d399'; ctx.fillRect(b.x - 16, b.y - b.r - 9, 32 * pct, 4);
           }
         }
 
-        drawFighter(p1, 'P1');
-        if (isTwoPad()) drawFighter(p2, 'P2');
+        drawFighter(p1);
+        if (isTwoPad()) drawFighter(p2);
 
         for (const s of shots) {
           ctx.beginPath(); ctx.arc(s.x, s.y, s.parried ? 6 : (s.boosted ? 5.5 : 4), 0, Math.PI * 2);
@@ -1445,9 +1431,12 @@
         }
         for (const p of sparks) { ctx.globalAlpha = Math.max(0, p.life * 2.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
         for (const p of popups) {
-          ctx.globalAlpha = Math.min(1, p.life * 2);
-          ctx.fillStyle = p.color; ctx.font = '800 11px system-ui, sans-serif';
-          ctx.textAlign = 'center'; ctx.fillText(p.text, p.x, p.y);
+          ctx.globalAlpha = Math.min(1, (p.life / (p.maxLife || 0.72)) * 1.4);
+          ctx.fillStyle = p.color;
+          ctx.font = `900 ${p.size || 11}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.text, p.x, p.y);
         }
         ctx.globalAlpha = 1;
         ctx.restore();
