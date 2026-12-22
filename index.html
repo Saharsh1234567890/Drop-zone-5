@@ -315,7 +315,7 @@
                 <div class="mode-name">1vBot</div>
                 <ul class="mode-list">
                   <li><strong>Bots:</strong> 5-sector wave ladder + Wardens</li>
-                  <li><strong>Next step:</strong> Controller or Touchscreen</li>
+                  <li><strong>Next step:</strong> Touchscreen or Controller</li>
                   <li><strong>Orbs:</strong> Solo +HP, SHD, DMG orbs</li>
                 </ul>
               </div>
@@ -350,31 +350,11 @@
           </div>
         </div>
 
-        <div class="sub-picker" id="botInputPicker">
-          <div class="lobby-head">
-            <div>
-              <div class="lobby-title">1vBot — Input Method</div>
-              <div class="lobby-sub">Choose how you want to control your striker in 1vBot.</div>
-            </div>
-            <button type="button" class="backToModesBtn">Back to Modes</button>
-          </div>
-          <div class="sub-grid">
-            <button type="button" class="input-choice" id="pickBotController">
-              <strong>Controller</strong>
-              <span>Hides all joysticks and action buttons. Play strictly with your controller.</span>
-            </button>
-            <button type="button" class="input-choice" id="pickBotTouch">
-              <strong>Touchscreen</strong>
-              <span>Shows move/aim joysticks and action buttons (Dash, Box, Wall, Fire) + WASD/Mouse.</span>
-            </button>
-          </div>
-        </div>
-
         <div class="sub-picker" id="duelPicker">
           <div class="lobby-head">
             <div>
               <div class="lobby-title">1v1 — Opponent</div>
-              <div class="lobby-sub">Face a Bot striker (then Touchscreen or Controller), or pick Other Player.</div>
+              <div class="lobby-sub">Pick Bot (then Touchscreen or Controller) or Other Player.</div>
             </div>
             <button type="button" class="backToModesBtn">Back to Modes</button>
           </div>
@@ -390,42 +370,22 @@
           </div>
         </div>
 
-        <div class="sub-picker" id="duelBotInputPicker">
+        <div class="sub-picker" id="inputPicker">
           <div class="lobby-head">
             <div>
-              <div class="lobby-title">1v1 vs Bot — Input Method</div>
-              <div class="lobby-sub">Choose Touchscreen or Controller for this 1v1 bot duel (3 hearts each).</div>
+              <div class="lobby-title" id="inputPickerTitle">Input Method</div>
+              <div class="lobby-sub" id="inputPickerSub">Choose Touchscreen or Controller.</div>
             </div>
-            <button type="button" class="backToDuelBtn">Back to 1v1</button>
+            <button type="button" id="backFromInputBtn">Back</button>
           </div>
           <div class="sub-grid">
-            <button type="button" class="input-choice" id="pickDuelBotTouch">
+            <button type="button" class="input-choice" id="pickTouch">
               <strong>Touchscreen</strong>
               <span>Shows move/aim joysticks and action buttons (Dash, Box, Wall, Fire) + WASD/Mouse.</span>
             </button>
-            <button type="button" class="input-choice" id="pickDuelBotController">
+            <button type="button" class="input-choice" id="pickController">
               <strong>Controller</strong>
               <span>Hides all joysticks and action buttons. Play with your controller.</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="sub-picker" id="duelOtherInputPicker">
-          <div class="lobby-head">
-            <div>
-              <div class="lobby-title">1v1 Other Player — Input Method</div>
-              <div class="lobby-sub">Choose Touchscreen or Controller for this 1v1 match (3 hearts each).</div>
-            </div>
-            <button type="button" class="backToDuelBtn">Back to 1v1</button>
-          </div>
-          <div class="sub-grid">
-            <button type="button" class="input-choice" id="pickDuelTouch">
-              <strong>Touchscreen</strong>
-              <span>Shows move/aim joysticks and action buttons (Dash, Box, Wall, Fire) + WASD/Mouse.</span>
-            </button>
-            <button type="button" class="input-choice" id="pickDuelController">
-              <strong>Controller</strong>
-              <span>Hides all joysticks and action buttons. Play with controllers.</span>
             </button>
           </div>
         </div>
@@ -482,7 +442,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v18',
+        storage: 'drop_zone_5_v19',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -515,18 +475,15 @@
       const ctx = canvas.getContext('2d');
       const lobbyOverlay = document.getElementById('lobbyOverlay');
       const modePickerView = document.getElementById('modePickerView');
-      const botInputPicker = document.getElementById('botInputPicker');
       const duelPicker = document.getElementById('duelPicker');
-      const duelBotInputPicker = document.getElementById('duelBotInputPicker');
-      const duelOtherInputPicker = document.getElementById('duelOtherInputPicker');
-      const pickBotController = document.getElementById('pickBotController');
-      const pickBotTouch = document.getElementById('pickBotTouch');
+      const inputPicker = document.getElementById('inputPicker');
+      const inputPickerTitle = document.getElementById('inputPickerTitle');
+      const inputPickerSub = document.getElementById('inputPickerSub');
+      const backFromInputBtn = document.getElementById('backFromInputBtn');
       const pickDuelBot = document.getElementById('pickDuelBot');
       const pickDuelOther = document.getElementById('pickDuelOther');
-      const pickDuelBotTouch = document.getElementById('pickDuelBotTouch');
-      const pickDuelBotController = document.getElementById('pickDuelBotController');
-      const pickDuelTouch = document.getElementById('pickDuelTouch');
-      const pickDuelController = document.getElementById('pickDuelController');
+      const pickTouch = document.getElementById('pickTouch');
+      const pickController = document.getElementById('pickController');
       const modeCols = Array.from(document.querySelectorAll('.mode-col'));
       const pauseOverlay = document.getElementById('pauseOverlay');
       const resetOverlay = document.getElementById('resetOverlay');
@@ -626,6 +583,21 @@
         if (!touch) clearTouchAndPointerInputs();
       }
 
+      function openInputPickerFor(targetMatchType, title, sub) {
+        matchType = targetMatchType;
+        inputPickerTitle.textContent = title;
+        inputPickerSub.textContent = sub;
+        modePickerView.style.display = 'none';
+        duelPicker.classList.remove('show');
+        inputPicker.classList.add('show');
+      }
+
+      function showLobbyPanel(panel) {
+        modePickerView.style.display = panel === 'modes' ? 'block' : 'none';
+        duelPicker.classList.toggle('show', panel === 'duel');
+        inputPicker.classList.toggle('show', panel === 'input');
+      }
+
       function makeFighter(id, x, y, aimAngle, color) {
         return {
           id, x, y, vx: 0, vy: 0, r: 14, color,
@@ -642,14 +614,6 @@
 
       let p1 = makeFighter(1, 270, 250, 0, '#38bdf8');
       let p2 = makeFighter(2, 530, 250, Math.PI, '#fb923c');
-
-      function showLobbyPanel(panel) {
-        modePickerView.style.display = panel === 'modes' ? 'block' : 'none';
-        botInputPicker.classList.toggle('show', panel === 'botInput');
-        duelPicker.classList.toggle('show', panel === 'duel');
-        duelBotInputPicker.classList.toggle('show', panel === 'duelBotInput');
-        duelOtherInputPicker.classList.toggle('show', panel === 'duelOtherInput');
-      }
 
       function saveStats() {
         stats.recentBoosts = recentBoosts.slice(-3);
@@ -1372,23 +1336,27 @@
         col.addEventListener('click', () => {
           const picked = col.dataset.mode;
           modeCols.forEach((c) => c.classList.toggle('selected', c.dataset.mode === picked));
-          if (picked === '1vBot') { matchType = '1vBot'; showLobbyPanel('botInput'); }
-          else if (picked === '1v1') { showLobbyPanel('duel'); }
-          else { matchType = '2vBot'; inputMode = 'controller'; startDrop(); }
+          if (picked === '1vBot') {
+            openInputPickerFor('1vBot', '1vBot — Input Method', 'Choose Touchscreen or Controller for 1vBot.');
+          } else if (picked === '1v1') {
+            showLobbyPanel('duel');
+          } else {
+            matchType = '2vBot'; inputMode = 'controller'; startDrop();
+          }
         });
       });
 
       document.querySelectorAll('.backToModesBtn').forEach((btn) => { btn.onclick = () => showLobbyPanel('modes'); });
-      document.querySelectorAll('.backToDuelBtn').forEach((btn) => { btn.onclick = () => showLobbyPanel('duel'); });
+      backFromInputBtn.onclick = () => {
+        if (matchType === '1v1_bot' || matchType === '1v1_pads') showLobbyPanel('duel');
+        else showLobbyPanel('modes');
+      };
 
-      pickBotController.onclick = () => { matchType = '1vBot'; inputMode = 'controller'; startDrop(); };
-      pickBotTouch.onclick = () => { matchType = '1vBot'; inputMode = 'touch'; startDrop(); };
-      pickDuelBot.onclick = () => { matchType = '1v1_bot'; showLobbyPanel('duelBotInput'); };
-      pickDuelBotTouch.onclick = () => { matchType = '1v1_bot'; inputMode = 'touch'; startDrop(); };
-      pickDuelBotController.onclick = () => { matchType = '1v1_bot'; inputMode = 'controller'; startDrop(); };
-      pickDuelOther.onclick = () => { matchType = '1v1_pads'; showLobbyPanel('duelOtherInput'); };
-      pickDuelTouch.onclick = () => { matchType = '1v1_pads'; inputMode = 'touch'; startDrop(); };
-      pickDuelController.onclick = () => { matchType = '1v1_pads'; inputMode = 'controller'; startDrop(); };
+      pickDuelBot.onclick = () => openInputPickerFor('1v1_bot', '1v1 vs Bot — Input Method', 'Choose Touchscreen or Controller (3 hearts each).');
+      pickDuelOther.onclick = () => openInputPickerFor('1v1_pads', '1v1 Other Player — Input Method', 'Choose Touchscreen or Controller (3 hearts each).');
+
+      pickTouch.onclick = () => { inputMode = 'touch'; startDrop(); };
+      pickController.onclick = () => { inputMode = 'controller'; startDrop(); };
 
       modeBtn.onclick = () => resetToStart(true);
       swapBtn.onclick = () => { swapPads = !swapPads; swapBtn.textContent = swapPads ? 'Pads: Swapped' : 'Swap Pads'; };
