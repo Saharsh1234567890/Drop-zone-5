@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v25)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v26)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -139,6 +139,7 @@
     .lobby-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .lobby-title { font-size: clamp(20px, 3vw, 28px); font-weight: 900; letter-spacing: 0.03em; }
     .lobby-sub { font-size: 12.5px; color: var(--muted); }
+    .lobby-hint { font-size: 11.5px; color: #7dd3fc; font-weight: 600; }
     .mode-cols {
       display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px; flex: 1 1 auto; max-height: 360px;
@@ -182,6 +183,12 @@
     .input-choice:hover { transform: translateY(-2px); border-color: #fde047; }
     .input-choice strong { font-size: 19px; color: #f8fafc; }
     .input-choice span { font-size: 12.5px; color: #cbd5e1; line-height: 1.4; }
+
+    .pad-focus {
+      outline: 2.5px solid #38bdf8 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25) !important;
+    }
 
     .reset-overlay, .pause-overlay {
       position: absolute; inset: 0; background: rgba(5, 8, 17, 0.85);
@@ -307,6 +314,7 @@
               <div class="lobby-title">Choose Your Drop Zone Mode</div>
               <div class="lobby-sub">2vBot starts directly. 1vBot and 1v1 open their sub-options.</div>
             </div>
+            <div class="lobby-hint">Xbox: D-Pad / L-Stick · A select · LB/RB bar</div>
           </div>
           <div class="mode-cols" style="margin-top:12px;">
             <button type="button" class="mode-col selected" data-mode="1vBot">
@@ -319,7 +327,7 @@
                   <li><strong>Orbs:</strong> Solo +HP, SHD, DMG orbs</li>
                 </ul>
               </div>
-              <div class="mode-cta">Click for input options</div>
+              <div class="mode-cta">Click or A for input options</div>
             </button>
 
             <button type="button" class="mode-col" data-mode="1v1">
@@ -332,7 +340,7 @@
                   <li><strong>Orbs:</strong> 0.8s spot marker before drop</li>
                 </ul>
               </div>
-              <div class="mode-cta">Click for Bot / Other Player</div>
+              <div class="mode-cta">Click or A for Bot / Other Player</div>
             </button>
 
             <button type="button" class="mode-col" data-mode="2vBot">
@@ -345,7 +353,7 @@
                   <li><strong>Orbs:</strong> Dual squad orbs + 3→4 / 4→5 +30 HP</li>
                 </ul>
               </div>
-              <div class="mode-cta">Click to start directly</div>
+              <div class="mode-cta">Click or A to start directly</div>
             </button>
           </div>
         </div>
@@ -356,7 +364,7 @@
               <div class="lobby-title">1v1 — Opponent</div>
               <div class="lobby-sub">Pick Bot (then Touchscreen or Controller) or Other Player.</div>
             </div>
-            <button type="button" class="backToModesBtn">Back to Modes</button>
+            <button type="button" class="backToModesBtn">Back to Modes (B)</button>
           </div>
           <div class="sub-grid">
             <button type="button" class="input-choice" id="pickDuelBot">
@@ -376,7 +384,7 @@
               <div class="lobby-title" id="inputPickerTitle">Input Method</div>
               <div class="lobby-sub" id="inputPickerSub">Choose Touchscreen or Controller.</div>
             </div>
-            <button type="button" id="backFromInputBtn">Back</button>
+            <button type="button" id="backFromInputBtn">Back (B)</button>
           </div>
           <div class="sub-grid">
             <button type="button" class="input-choice" id="pickTouch">
@@ -393,11 +401,11 @@
 
       <div class="pause-overlay" id="pauseOverlay" role="button" tabindex="0" aria-label="Resume">
         <span class="reset-word">Paused</span>
-        <span class="pause-sub">Tap, press P, or hit View on Xbox to resume</span>
+        <span class="pause-sub">Tap, press P, or hit A / View on Xbox to resume</span>
       </div>
       <div class="reset-overlay" id="resetOverlay" role="button" tabindex="0" aria-label="Reset">
         <span class="reset-word" id="resetWord">Game up</span>
-        <span class="pause-sub" id="resetSub">Tap to return to mode picker</span>
+        <span class="pause-sub" id="resetSub">Tap or press A to return to mode picker</span>
       </div>
       <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
       <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick"><div class="touch-knob" id="aimKnob"></div></div>
@@ -429,7 +437,7 @@
     <div class="err" id="errBox"></div>
     <div class="keys">
       <strong>Skill:</strong> 3-bullet fan spray · 5 shots · 0.5s auto-reload · Active Reload (R) · Wall Parry · Telegraph CRIT · Sector 3→4 &amp; 4→5: +30 HP<br>
-      <strong>Xbox:</strong> L-Stick move · R-Stick aim · RT fire · B wall · X box · Y dash · LB/RB reload · R3 fullscreen · View pause · <strong>Touch:</strong> WASD+Mouse · Space wall · E box · Q dash · R reload · F full · P pause
+      <strong>Xbox:</strong> D-Pad/L-Stick menus · A select · B back · LB/RB bar · RT fire · B wall · X box · Y dash · R3 fullscreen · View pause
     </div>
   </div>
 
@@ -443,7 +451,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v25',
+        storage: 'drop_zone_5_v26',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -537,7 +545,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v24') || localStorage.getItem('drop_zone_5_v23') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v25') || localStorage.getItem('drop_zone_5_v24') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -551,7 +559,7 @@
       let inputMode = 'controller';
       let swapPads = false;
       let active = false, paused = false, pausedAccumMs = 0, pauseStartedTs = 0;
-      let rafId = 0, startTs = 0, prevTs = 0, clearArmed = false;
+      let rafId = 0, menuRafId = 0, startTs = 0, prevTs = 0, clearArmed = false;
       let hitstop = 0, shake = 0, ringR = 235, ringPulse = 0, ringShock = 0, waveBanner = 0, waveBannerText = '';
       let roundResetTimer = 0;
       let pendingBoosts = [];
@@ -567,6 +575,11 @@
       let viewOffset = { x: 0, y: 0 };
       let padPrev = [{}, {}];
       let rawPadCount = 0;
+      let menuNavCooldown = 0;
+      let lobbyPanelState = 'modes';
+      let modeFocusIdx = 0;
+      let subFocusIdx = 0;
+      let barFocusIdx = -1;
 
       function isDuelMode() { return matchType === '1v1_pads' || matchType === '1v1_bot'; }
       function isHumanDuel() { return matchType === '1v1_pads'; }
@@ -592,19 +605,47 @@
         if (!touch) clearTouchAndPointerInputs();
       }
 
+      function getBarButtons() {
+        return Array.from(document.querySelectorAll('.bar button')).filter((b) => b.style.display !== 'none');
+      }
+
+      function updateFocusVisuals() {
+        modeCols.forEach((c, i) => {
+          c.classList.toggle('selected', c.dataset.mode === (matchType.startsWith('1v1') ? '1v1' : matchType));
+          c.classList.toggle('pad-focus', barFocusIdx === -1 && lobbyPanelState === 'modes' && i === modeFocusIdx);
+        });
+        const duelBtns = [pickDuelBot, pickDuelOther];
+        duelBtns.forEach((b, i) => b.classList.toggle('pad-focus', barFocusIdx === -1 && lobbyPanelState === 'duel' && i === subFocusIdx));
+        const inputBtns = [pickTouch, pickController];
+        inputBtns.forEach((b, i) => b.classList.toggle('pad-focus', barFocusIdx === -1 && lobbyPanelState === 'input' && i === subFocusIdx));
+        pauseOverlay.classList.toggle('pad-focus', barFocusIdx === -1 && pauseOverlay.classList.contains('show'));
+        resetOverlay.classList.toggle('pad-focus', barFocusIdx === -1 && resetOverlay.classList.contains('show'));
+
+        const barBtns = getBarButtons();
+        barBtns.forEach((b, i) => b.classList.toggle('pad-focus', i === barFocusIdx));
+      }
+
       function openInputPickerFor(targetMatchType, title, sub) {
         matchType = targetMatchType;
         inputPickerTitle.textContent = title;
         inputPickerSub.textContent = sub;
+        lobbyPanelState = 'input';
+        subFocusIdx = inputMode === 'touch' ? 0 : 1;
+        barFocusIdx = -1;
         modePickerView.style.display = 'none';
         duelPicker.classList.remove('show');
         inputPicker.classList.add('show');
+        updateFocusVisuals();
       }
 
       function showLobbyPanel(panel) {
+        lobbyPanelState = panel;
+        subFocusIdx = 0;
+        barFocusIdx = -1;
         modePickerView.style.display = panel === 'modes' ? 'block' : 'none';
         duelPicker.classList.toggle('show', panel === 'duel');
         inputPicker.classList.toggle('show', panel === 'input');
+        updateFocusVisuals();
       }
 
       function makeFighter(id, x, y, aimAngle, color) {
@@ -745,11 +786,123 @@
         return [list[1] || null, list[0] || null];
       }
 
+      function ensureMenuLoop() {
+        if (menuRafId) return;
+        let last = performance.now();
+        const tick = (now) => {
+          if (active && !paused) { menuRafId = 0; return; }
+          const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+          last = now;
+          menuNavCooldown = Math.max(0, menuNavCooldown - dt);
+          const [pad1, pad2] = getPads();
+          pollMenuGamepad(pad1, padPrev[0], dt);
+          if (pad2) pollMenuGamepad(pad2, padPrev[1], dt);
+          menuRafId = requestAnimationFrame(tick);
+        };
+        menuRafId = requestAnimationFrame(tick);
+      }
+
+      function activateFocusedBarButton() {
+        const barBtns = getBarButtons();
+        if (barFocusIdx >= 0 && barFocusIdx < barBtns.length) {
+          barBtns[barFocusIdx].click();
+          updateFocusVisuals();
+          return true;
+        }
+        return false;
+      }
+
+      function pollMenuGamepad(gp, prev, dt) {
+        if (!gp) return;
+        const pressed = (idx) => Boolean(gp.buttons[idx] && gp.buttons[idx].pressed);
+        const aNow = pressed(0);
+        const bNow = pressed(1);
+        const lbNow = pressed(4);
+        const rbNow = pressed(5);
+        const viewNow = pressed(8);
+        const menuNow = pressed(9);
+        const r3Now = pressed(11);
+
+        if (r3Now && !prev.r3) toggleFullscreen();
+        if (viewNow && !prev.view && active) togglePause();
+
+        const barBtns = getBarButtons();
+        if (lbNow && !prev.lb) {
+          barFocusIdx = barFocusIdx <= 0 ? barBtns.length - 1 : barFocusIdx - 1;
+          updateFocusVisuals();
+        }
+        if (rbNow && !prev.rb) {
+          barFocusIdx = (barFocusIdx + 1) % Math.max(1, barBtns.length);
+          updateFocusVisuals();
+        }
+
+        const lx = deadzone(gp.axes[0] ?? 0, 0.45);
+        const dLeft = pressed(14) || lx < -0.5;
+        const dRight = pressed(15) || lx > 0.5;
+
+        if (menuNavCooldown <= 0 && (dLeft || dRight)) {
+          const dir = dRight ? 1 : -1;
+          if (barFocusIdx >= 0) {
+            barFocusIdx = (barFocusIdx + dir + barBtns.length) % barBtns.length;
+            updateFocusVisuals();
+          } else if (!lobbyOverlay.classList.contains('hidden')) {
+            if (lobbyPanelState === 'modes') {
+              modeFocusIdx = (modeFocusIdx + dir + modeCols.length) % modeCols.length;
+              modeCols.forEach((c, i) => c.classList.toggle('selected', i === modeFocusIdx));
+              updateFocusVisuals();
+            } else {
+              subFocusIdx = (subFocusIdx + dir + 2) % 2;
+              updateFocusVisuals();
+            }
+          }
+          menuNavCooldown = 0.2;
+        }
+
+        if (aNow && !prev.a) {
+          if (activateFocusedBarButton()) {
+            prev.a = aNow; prev.b = bNow; prev.lb = lbNow; prev.rb = rbNow; prev.view = viewNow; prev.menu = menuNow; prev.r3 = r3Now;
+            return;
+          }
+          if (paused) {
+            togglePause();
+          } else if (resetOverlay.classList.contains('show')) {
+            resetToStart(true);
+          } else if (!lobbyOverlay.classList.contains('hidden')) {
+            if (lobbyPanelState === 'modes') {
+              modeCols[modeFocusIdx].click();
+            } else if (lobbyPanelState === 'duel') {
+              (subFocusIdx === 0 ? pickDuelBot : pickDuelOther).click();
+            } else if (lobbyPanelState === 'input') {
+              (subFocusIdx === 0 ? pickTouch : pickController).click();
+            }
+          }
+        }
+
+        if (bNow && !prev.b) {
+          if (barFocusIdx >= 0) {
+            barFocusIdx = -1;
+            updateFocusVisuals();
+          } else if (!lobbyOverlay.classList.contains('hidden')) {
+            if (lobbyPanelState === 'input') backFromInputBtn.click();
+            else if (lobbyPanelState === 'duel') showLobbyPanel('modes');
+          } else if (resetOverlay.classList.contains('show')) {
+            resetToStart(true);
+          }
+        }
+
+        if (menuNow && !prev.menu && !active) {
+          startDrop();
+        }
+
+        prev.a = aNow; prev.b = bNow; prev.lb = lbNow; prev.rb = rbNow; prev.view = viewNow; prev.menu = menuNow; prev.r3 = r3Now;
+      }
+
       window.addEventListener('gamepadconnected', (e) => {
         padPrev = [{}, {}];
         getPads();
         addPopup(400, 90, `PAD ${e.gamepad.index + 1} CONNECTED`, '#6ee7b7', 0, -10, 1.2, 13);
         draw();
+        ensureMenuLoop();
       });
 
       window.addEventListener('gamepaddisconnected', () => {
@@ -759,7 +912,7 @@
       });
 
       setInterval(() => {
-        if (!active || paused) getPads();
+        if (!active || paused) { getPads(); ensureMenuLoop(); }
       }, 250);
 
       function pickBoostKind() {
@@ -998,12 +1151,14 @@
         pauseOverlay.classList.remove('show'); resetOverlay.classList.remove('show'); lockCard.classList.remove('show');
         lobbyOverlay.classList.toggle('hidden', !keepLobby);
         if (keepLobby) showLobbyPanel('modes');
+        else { barFocusIdx = -1; updateFocusVisuals(); }
         syncControlLayout();
         getPads();
         bots = [];
         if (hasWaveBots()) spawnWave(1, 1, false);
         else { ringR = 235; waveBannerText = matchType === '1v1_bot' ? '1V1 VS BOT · 3 ♥' : '1V1 DUEL · 3 ♥'; waveBanner = 1.4; }
         syncHud(); draw();
+        ensureMenuLoop();
       }
 
       function startDrop() {
@@ -1024,31 +1179,40 @@
           if (winner === 2) stats.p2Wins += 1;
           saveStats();
           resetWord.textContent = outcomeText;
-          resetSub.textContent = `${reason} · Tap for modes`;
+          resetSub.textContent = `${reason} · Tap or press A for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Duel Wins: P1 <strong>${stats.p1Wins}</strong> — P2 <strong>${stats.p2Wins}</strong>.`;
         } else if (matchType === '2vBot') {
           stats.drops += 1; stats.totalElims += elims;
           if (score > stats.coopBest) stats.coopBest = score;
           saveStats();
           resetWord.textContent = outcomeText;
-          resetSub.textContent = `Co-op Score ${score} · Best ${stats.coopBest} · Tap for modes`;
+          resetSub.textContent = `Co-op Score ${score} · Best ${stats.coopBest} · Tap or press A for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Co-op Best: <strong>${stats.coopBest}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong>.`;
         } else {
           stats.drops += 1; stats.totalElims += elims;
           if (score > stats.best) stats.best = score;
           saveStats();
           resetWord.textContent = outcomeText;
-          resetSub.textContent = `Score ${score} · Best ${stats.best} · Tap for modes`;
+          resetSub.textContent = `Score ${score} · Best ${stats.best} · Tap or press A for modes`;
           lockCard.innerHTML = `<strong>${reason}</strong><br>Best: <strong>${stats.best}</strong> · Score: <strong>${score}</strong> · Elims: <strong>${elims}</strong> · Drops: ${stats.drops}.`;
         }
-        lockCard.classList.add('show'); resetOverlay.classList.add('show'); tone(660, 0.2, 'sine', 0.07);
+        lockCard.classList.add('show'); resetOverlay.classList.add('show');
+        barFocusIdx = -1; updateFocusVisuals();
+        tone(660, 0.2, 'sine', 0.07);
+        ensureMenuLoop();
       }
 
       function togglePause() {
         if (!active) return;
         paused = !paused;
-        if (paused) { pauseStartedTs = performance.now(); pauseOverlay.classList.add('show'); pauseBtn.textContent = 'Resume'; clearTouchAndPointerInputs(); }
-        else { pausedAccumMs += performance.now() - pauseStartedTs; prevTs = performance.now(); pauseOverlay.classList.remove('show'); pauseBtn.textContent = 'Pause'; rafId = requestAnimationFrame(loop); }
+        if (paused) {
+          pauseStartedTs = performance.now(); pauseOverlay.classList.add('show'); pauseBtn.textContent = 'Resume';
+          clearTouchAndPointerInputs(); barFocusIdx = -1; updateFocusVisuals(); ensureMenuLoop();
+        } else {
+          pausedAccumMs += performance.now() - pauseStartedTs; prevTs = performance.now();
+          pauseOverlay.classList.remove('show'); pauseBtn.textContent = 'Pause';
+          barFocusIdx = -1; updateFocusVisuals(); rafId = requestAnimationFrame(loop);
+        }
       }
 
       function updateFighter(f, mx, my, ax, ay, fireHeld, dt) {
@@ -1687,8 +1851,9 @@
       pauseOverlay.addEventListener('click', togglePause);
       resetOverlay.addEventListener('click', () => { resetToStart(true); });
 
-      modeCols.forEach((col) => {
+      modeCols.forEach((col, idx) => {
         col.addEventListener('click', () => {
+          modeFocusIdx = idx;
           const picked = col.dataset.mode;
           modeCols.forEach((c) => c.classList.toggle('selected', c.dataset.mode === picked));
           if (picked === '1vBot') {
@@ -1727,7 +1892,7 @@
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v25-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v26-stats.json'; a.click();
       };
       clearBtn.onclick = () => {
         if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Confirm Clear'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500); return; }
