@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v23)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v24)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -442,7 +442,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v23',
+        storage: 'drop_zone_5_v24',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -535,7 +535,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v22') || localStorage.getItem('drop_zone_5_v21') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v23') || localStorage.getItem('drop_zone_5_v22') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -550,12 +550,13 @@
       let swapPads = false;
       let active = false, paused = false, pausedAccumMs = 0, pauseStartedTs = 0;
       let rafId = 0, startTs = 0, prevTs = 0, clearArmed = false;
-      let hitstop = 0, shake = 0, ringR = 235, ringPulse = 0, waveBanner = 0, waveBannerText = '';
+      let hitstop = 0, shake = 0, ringR = 235, ringPulse = 0, ringShock = 0, waveBanner = 0, waveBannerText = '';
       let roundResetTimer = 0;
       let pendingBoosts = [];
       let sector = 1, wave = 1, elims = 0, score = 0;
       let p1Hearts = CONFIG.duelHearts, p2Hearts = CONFIG.duelHearts;
       let bots = [], shots = [], walls = [], sparks = [], popups = [];
+      let afterimages = [], ripples = [];
       let boosts = [], nextBoostIn = 6;
       let recentBoosts = stats.recentBoosts.slice();
       const keys = {};
@@ -612,7 +613,9 @@
           reloadTimer: 0, reloadDur: CONFIG.reloadSec, reloadAttempted: false,
           heat: 0, overheated: false, fireCd: 0, spread: 0,
           builds: 3, buildRegen: 0, lastBuildAge: 99, buildMode: false,
-          dashCd: 0, dashTimer: 0, invuln: 0, bounceCd: 0,
+          dashCd: 0, dashTimer: 0, dashAng: aimAngle, ghostTick: 0,
+          muzzleFlash: 0, recoil: 0, hitFlash: 0,
+          invuln: 0, bounceCd: 0,
           downed: false, downedTimer: 0, reviveProg: 0,
           aiFireCd: 0.75, aiStrafeDir: 1, aiStrafeTimer: 0.8,
           aimAngle
@@ -630,6 +633,20 @@
 
       function addPopup(x, y, text, color, vx = 0, vy = -42, life = 0.72, size = 11) {
         popups.push({ x, y, text, color: color || '#f8fafc', life, maxLife: life, vx, vy, size });
+      }
+
+      function addRipple(x, y, maxR, color, life = 0.34, width = 3) {
+        ripples.push({ x, y, r: 8, maxR, color, life, maxLife: life, width });
+      }
+
+      function shatterHearts(x, y) {
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+          const sp = 110 + Math.random() * 190;
+          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.55, color: i % 2 === 0 ? '#f43f5e' : '#fda4af', size: 6.5 });
+        }
+        addRipple(x, y, 76, '#f43f5e', 0.48, 3.5);
+        ringShock = 1;
       }
 
       function tone(freq, dur, type, vol) {
@@ -775,6 +792,7 @@
             y: 250 + Math.sin(ang) * dist,
             r: 14,
             ttl: CONFIG.boostTtl,
+            pop: 0.32,
             kind
           };
         });
@@ -783,6 +801,9 @@
           tone(540, 0.08, 'sine', 0.04);
         } else {
           boosts = spawned;
+          for (const b of spawned) {
+            addRipple(b.x, b.y, 44, b.kind === 'dmg' ? '#fbbf24' : (b.kind === 'shd' ? '#60a5fa' : '#4ade80'), 0.34, 2.5);
+          }
         }
       }
 
@@ -799,7 +820,7 @@
           return {
             r: isWarden ? 22 : 15, warden: isWarden,
             x: 400 + Math.cos(ang) * ringR * 0.65, y: 250 + Math.sin(ang) * ringR * 0.65,
-            vx: 0, vy: 0, hp, maxHp: hp,
+            vx: 0, vy: 0, hp, maxHp: hp, hitFlash: 0,
             dmg: isWarden ? cfg.dmg + 5 : cfg.dmg,
             speed: isWarden ? cfg.speed * 0.72 : cfg.speed,
             fireCd: 0.9 + Math.random() * cfg.fireCd, baseFireCd: cfg.fireCd, acc: cfg.acc,
@@ -810,11 +831,11 @@
         waveBanner = 1.9;
       }
 
-      function burst(x, y, color, n) {
+      function burst(x, y, color, n, size = 5) {
         for (let i = 0; i < n; i++) {
           const a = Math.random() * Math.PI * 2;
           const sp = 70 + Math.random() * 220;
-          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color });
+          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color, size });
         }
       }
 
@@ -840,10 +861,12 @@
 
       function dash(f) {
         if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0 || f.dashCd > 0) return;
-        f.dashCd = CONFIG.dashCdBase; f.dashTimer = 0.16; f.invuln = Math.max(f.invuln, 0.28);
+        f.dashCd = CONFIG.dashCdBase; f.dashTimer = 0.16; f.ghostTick = 0; f.invuln = Math.max(f.invuln, 0.28);
         const speed = Math.hypot(f.vx, f.vy);
         const ang = speed > 20 ? Math.atan2(f.vy, f.vx) : f.aimAngle;
+        f.dashAng = ang;
         f.vx = Math.cos(ang) * 580; f.vy = Math.sin(ang) * 580;
+        afterimages.push({ x: f.x, y: f.y, r: f.r, color: f.color, ang, life: 0.22, maxLife: 0.22 });
         burst(f.x, f.y, f.color, 9); tone(680, 0.06, 'triangle', 0.05);
       }
 
@@ -882,6 +905,8 @@
         f.ammo -= 1;
         const boosted = f.dmgBoostTimer > 0;
         f.fireCd = boosted ? 0.22 : 0.26;
+        f.muzzleFlash = 0.09;
+        f.recoil = 1;
         f.heat = Math.min(100, f.heat + 22);
         if (f.heat >= 100) { f.overheated = true; addPopup(f.x, f.y - 28, 'OVERHEAT!', '#f97316'); tone(210, 0.16, 'sawtooth', 0.06); }
         const dmg = 12 + (boosted ? 6 : 0);
@@ -904,6 +929,7 @@
       function applyDamage(f, dmg) {
         if (f.downed || f.hp <= 0 || f.invuln > 0) return;
         f.invuln = 0.3;
+        f.hitFlash = 0.16;
         let rem = dmg;
         if (f.shieldHp > 0) { const abs = Math.min(f.shieldHp, rem); f.shieldHp -= abs; rem -= abs; }
         if (rem > 0) f.hp = Math.max(0, f.hp - rem);
@@ -914,11 +940,12 @@
         shake = 7; burst(f.x, f.y, '#fb7185', 9); tone(150, 0.09, 'sawtooth', 0.06);
 
         if (isDuelMode() && f.hp <= 0) {
+          shatterHearts(f.x, f.y);
           if (f.id === 1) p1Hearts = Math.max(0, p1Hearts - 1);
           else p2Hearts = Math.max(0, p2Hearts - 1);
 
           if (isHumanDuel() && p1Hearts > 0 && p2Hearts > 0) {
-            shots = []; walls = []; boosts = []; pendingBoosts = [];
+            shots = []; walls = []; boosts = []; pendingBoosts = []; afterimages = [];
             nextBoostIn = 4.5 + Math.random() * 4;
             p1 = makeFighter(1, 260, 250, 0, '#38bdf8');
             p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
@@ -952,10 +979,11 @@
         active = false; paused = false; pausedAccumMs = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         clearTouchAndPointerInputs();
-        hitstop = 0; shake = 0; ringPulse = 0; roundResetTimer = 0; viewOffset = { x: 0, y: 0 };
+        hitstop = 0; shake = 0; ringPulse = 0; ringShock = 0; roundResetTimer = 0; viewOffset = { x: 0, y: 0 };
         sector = 1; wave = 1; elims = 0; score = 0;
         p1Hearts = CONFIG.duelHearts; p2Hearts = CONFIG.duelHearts;
         shots = []; walls = []; sparks = []; popups = [];
+        afterimages = []; ripples = [];
         boosts = []; pendingBoosts = []; nextBoostIn = 5.5 + Math.random() * 4;
         p1 = makeFighter(1, isTwoFighterBar() ? 260 : 290, 250, 0, '#38bdf8');
         p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
@@ -1019,6 +1047,9 @@
       }
 
       function updateFighter(f, mx, my, ax, ay, fireHeld, dt) {
+        f.muzzleFlash = Math.max(0, f.muzzleFlash - dt);
+        f.recoil = Math.max(0, f.recoil - dt * 10);
+        f.hitFlash = Math.max(0, f.hitFlash - dt);
         if (f.downed) { f.downedTimer = Math.max(0, f.downedTimer - dt); if (f.downedTimer <= 0) { f.downed = false; f.hp = 0; } return; }
         if (f.hp <= 0) return;
         f.fireCd = Math.max(0, f.fireCd - dt); f.dashCd = Math.max(0, f.dashCd - dt); f.dashTimer = Math.max(0, f.dashTimer - dt);
@@ -1033,7 +1064,13 @@
 
         const mag = Math.hypot(mx, my);
         if (mag > 1) { mx /= mag; my /= mag; }
-        if (f.dashTimer <= 0) {
+        if (f.dashTimer > 0) {
+          f.ghostTick -= dt;
+          if (f.ghostTick <= 0) {
+            f.ghostTick = 0.04;
+            afterimages.push({ x: f.x, y: f.y, r: f.r, color: f.color, ang: f.dashAng, life: 0.2, maxLife: 0.2 });
+          }
+        } else {
           const speed = 248;
           f.vx += (mx * speed - f.vx) * Math.min(1, dt * 13);
           f.vy += (my * speed - f.vy) * Math.min(1, dt * 13);
@@ -1207,7 +1244,11 @@
           roundResetTimer = Math.max(0, roundResetTimer - dt);
           sparks = sparks.filter((p) => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
           popups = popups.filter((p) => { p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
-          ringPulse = Math.max(0, ringPulse - dt * 2.8); shake = Math.max(0, shake - dt * 30);
+          ripples = ripples.filter((rp) => { rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 11); return (rp.life -= dt) > 0; });
+          afterimages = afterimages.filter((g) => (g.life -= dt) > 0);
+          ringPulse = Math.max(0, ringPulse - dt * 2.8);
+          ringShock = Math.max(0, ringShock - dt * 2.4);
+          shake = Math.max(0, shake - dt * 30);
           return;
         }
         if (hitstop > 0) { hitstop = Math.max(0, hitstop - dt); return; }
@@ -1244,6 +1285,7 @@
           } else { viewOffset.x *= Math.max(0, 1 - dt * 6); viewOffset.y *= Math.max(0, 1 - dt * 6); }
 
           for (const b of bots) {
+            b.hitFlash = Math.max(0, (b.hitFlash || 0) - dt);
             const target = nearestAlivePlayer(b.x, b.y);
             const toP = Math.atan2(target.y - b.y, target.x - b.x);
             const dist = Math.hypot(target.x - b.x, target.y - b.y) || 1;
@@ -1292,8 +1334,10 @@
             const pb = pendingBoosts[i];
             pb.delay -= dt;
             if (pb.delay <= 0) {
-              boosts.push({ x: pb.x, y: pb.y, r: pb.r, ttl: pb.ttl, kind: pb.kind });
-              burst(pb.x, pb.y, pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80'), 14);
+              const col = pb.kind === 'dmg' ? '#fbbf24' : (pb.kind === 'shd' ? '#60a5fa' : '#4ade80');
+              boosts.push({ x: pb.x, y: pb.y, r: pb.r, ttl: pb.ttl, pop: 0.32, kind: pb.kind });
+              addRipple(pb.x, pb.y, 48, col, 0.36, 3);
+              burst(pb.x, pb.y, col, 14);
               tone(740, 0.08, 'triangle', 0.05);
               pendingBoosts.splice(i, 1);
             }
@@ -1304,7 +1348,7 @@
           nextBoostIn -= dt;
           if (nextBoostIn <= 0) { spawnBoosts(); nextBoostIn = CONFIG.boostCdMin + Math.random() * CONFIG.boostCdSpread; }
         } else {
-          boosts = boosts.filter((b) => (b.ttl -= dt) > 0);
+          boosts = boosts.filter((b) => { b.pop = Math.max(0, (b.pop || 0) - dt); return (b.ttl -= dt) > 0; });
         }
 
         walls = walls.filter((w) => { w.age += dt; return (w.life -= dt) > 0 && w.hp > 0; });
@@ -1315,6 +1359,7 @@
             if (Math.hypot(s.x - w.x, s.y - w.y) < 28) {
               if (w.age <= CONFIG.parryWindow && s.owner !== w.owner) {
                 s.vx = -s.vx * 1.8; s.vy = -s.vy * 1.8; s.owner = w.owner; s.fromPlayer = true; s.dmg = Math.round(s.dmg * 1.6); s.parried = true;
+                addRipple(w.x, w.y, 64, '#67e8f9', 0.36, 3.5);
                 addPopup(w.x, w.y - 16, 'PARRY!', '#67e8f9'); burst(s.x, s.y, '#67e8f9', 10); tone(980, 0.09, 'triangle', 0.07); return true;
               }
               w.hp -= s.dmg; burst(s.x, s.y, '#22d3ee', 5); return false;
@@ -1335,7 +1380,7 @@
                 const shooter = s.owner === 2 ? p2 : p1;
                 const isCrit = b.telegraph > 0.35;
                 const dealt = isCrit ? Math.round(s.dmg * 1.5) : s.dmg;
-                b.hp -= dealt; shooter.dashCd = Math.max(0, shooter.dashCd - CONFIG.dashRefundOnHit);
+                b.hp -= dealt; b.hitFlash = 0.14; shooter.dashCd = Math.max(0, shooter.dashCd - CONFIG.dashRefundOnHit);
                 if (isCrit) { shooter.ammo = Math.min(CONFIG.magSize, shooter.ammo + 1); addPopup(b.x, b.y - b.r - 12, `CRIT ${dealt}!`, '#fde047'); tone(940, 0.05, 'triangle', 0.06); }
                 else tone(820, 0.04, 'sine', 0.04);
                 burst(s.x, s.y, isCrit ? '#fde047' : (s.boosted ? '#fbbf24' : '#facc15'), isCrit ? 10 : 6);
@@ -1352,21 +1397,38 @@
 
         sparks = sparks.filter((p) => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
         popups = popups.filter((p) => { p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
-        ringPulse = Math.max(0, ringPulse - dt * 2.8); shake = Math.max(0, shake - dt * 30); syncHud();
+        ripples = ripples.filter((rp) => { rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 11); return (rp.life -= dt) > 0; });
+        afterimages = afterimages.filter((g) => (g.life -= dt) > 0);
+        ringPulse = Math.max(0, ringPulse - dt * 2.8);
+        ringShock = Math.max(0, ringShock - dt * 2.4);
+        shake = Math.max(0, shake - dt * 30);
+        syncHud();
       }
 
       function drawFighter(f) {
         if (f.hp <= 0 && !f.downed) return;
         if (f.downed) {
-          ctx.beginPath(); ctx.arc(f.x, f.y, CONFIG.reviveRadius, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+          const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+          ctx.beginPath(); ctx.arc(f.x, f.y, CONFIG.reviveRadius + pulse * 5, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${0.28 + pulse * 0.35})`; ctx.lineWidth = 2 + pulse * 1.5; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
           if (f.reviveProg > 0) {
             ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (f.reviveProg / CONFIG.reviveTime));
             ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3.5; ctx.stroke();
           }
           ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = '#64748b'; ctx.fill(); return;
         }
-        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = f.invuln > 0 ? '#e2e8f0' : f.color; ctx.fill();
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        if (f.dashTimer > 0) {
+          ctx.rotate(f.dashAng);
+          ctx.scale(1.26, 0.8);
+          ctx.rotate(-f.dashAng);
+        }
+        ctx.beginPath(); ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = f.hitFlash > 0 ? '#ffffff' : (f.invuln > 0 ? '#e2e8f0' : f.color);
+        ctx.fill();
+        ctx.restore();
+
         if (f.shieldHp > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 6, 0, Math.PI * 2); ctx.strokeStyle = f.id === 1 ? 'rgba(96, 165, 250, 0.9)' : 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 2.5; ctx.stroke(); }
         if (f.dmgBoostTimer > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 3.5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; ctx.lineWidth = 1.8; ctx.stroke(); }
         if (f.reloadTimer > 0) {
@@ -1375,9 +1437,32 @@
           ctx.fillStyle = 'rgba(250, 204, 21, 0.85)'; ctx.fillRect(f.x - 20 + 40 * 0.45, f.y + f.r + 8, 40 * 0.27, 5);
           ctx.fillStyle = '#f8fafc'; ctx.fillRect(f.x - 20 + 40 * pct - 1.5, f.y + f.r + 7, 3, 7);
         }
-        ctx.beginPath(); ctx.moveTo(f.x + Math.cos(f.aimAngle) * 16, f.y + Math.sin(f.aimAngle) * 16); ctx.lineTo(f.x + Math.cos(f.aimAngle) * 34, f.y + Math.sin(f.aimAngle) * 34);
+
+        const kick = f.recoil * 5;
+        const gx0 = f.x + Math.cos(f.aimAngle) * (16 - kick);
+        const gy0 = f.y + Math.sin(f.aimAngle) * (16 - kick);
+        const gx1 = f.x + Math.cos(f.aimAngle) * (34 - kick);
+        const gy1 = f.y + Math.sin(f.aimAngle) * (34 - kick);
+        ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1);
         ctx.strokeStyle = f.overheated ? '#f97316' : (f.buildMode ? '#22d3ee' : (f.dmgBoostTimer > 0 ? '#fbbf24' : '#facc15'));
         ctx.lineWidth = 3; ctx.stroke();
+
+        if (f.muzzleFlash > 0) {
+          const alpha = f.muzzleFlash / 0.09;
+          ctx.save();
+          ctx.translate(gx1, gy1);
+          ctx.rotate(f.aimAngle);
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(18 + alpha * 6, -9);
+          ctx.lineTo(14 + alpha * 4, 0);
+          ctx.lineTo(18 + alpha * 6, 9);
+          ctx.closePath();
+          ctx.fillStyle = f.dmgBoostTimer > 0 ? '#fde047' : '#ffffff';
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       function draw() {
@@ -1388,10 +1473,28 @@
         if (matchType === '1vBot') ctx.translate(-viewOffset.x, -viewOffset.y);
 
         const finalPressure = isHumanDuel() && (p1Hearts === 1 || p2Hearts === 1);
+        if (ringShock > 0.02) {
+          ctx.beginPath();
+          ctx.arc(400, 250, ringR + (1 - ringShock) * 24, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${ringShock * 0.7})`;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
         ctx.beginPath(); ctx.arc(400, 250, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = ringPulse > 0.05 ? '#38bdf8' : (finalPressure ? '#f43f5e' : 'rgba(168, 85, 247, 0.85)');
-        ctx.lineWidth = 5 + ringPulse * 6 + (finalPressure ? Math.sin(performance.now() * 0.01) * 1.5 + 1.5 : 0);
+        ctx.strokeStyle = ringShock > 0.15 ? '#f43f5e' : (ringPulse > 0.05 ? '#38bdf8' : (finalPressure ? '#f43f5e' : 'rgba(168, 85, 247, 0.85)'));
+        ctx.lineWidth = 5 + ringPulse * 6 + ringShock * 5 + (finalPressure ? Math.sin(performance.now() * 0.01) * 1.5 + 1.5 : 0);
         ctx.stroke();
+
+        for (const rp of ripples) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, rp.life / rp.maxLife);
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color;
+          ctx.lineWidth = rp.width;
+          ctx.stroke();
+          ctx.restore();
+        }
 
         for (const pb of pendingBoosts) {
           const pct = Math.max(0, Math.min(1, 1 - pb.delay / CONFIG.orbTelegraphSec));
@@ -1420,21 +1523,45 @@
           const pal = b.kind === 'dmg' ? { f: '#f59e0b', s: '#fef08a', t: '#291500', l: 'DMG' }
             : b.kind === 'shd' ? { f: '#3b82f6', s: '#bfdbfe', t: '#eff6ff', l: 'SHD' }
             : { f: '#22c55e', s: '#bbf7d0', t: '#052e16', l: '+HP' };
-          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          const popT = Math.max(0, Math.min(1, (b.pop || 0) / 0.32));
+          const sx = 1 + Math.sin(popT * Math.PI) * 0.36;
+          const sy = 1 - Math.sin(popT * Math.PI) * 0.22;
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.scale(sx, sy);
+          ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2);
           ctx.fillStyle = pal.f; ctx.fill(); ctx.strokeStyle = pal.s; ctx.lineWidth = 2.5; ctx.stroke();
-          ctx.fillStyle = pal.t; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pal.l, b.x, b.y + 0.5);
+          ctx.fillStyle = pal.t; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pal.l, 0, 0.5);
+          ctx.restore();
         }
 
         for (const w of walls) {
+          const unfold = Math.min(1, 0.18 + (w.age / 0.12) * 0.82);
+          const halfW = 26 * unfold;
           ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.ang + Math.PI / 2);
           ctx.fillStyle = w.age <= CONFIG.parryWindow ? 'rgba(255, 255, 255, 0.55)' : 'rgba(34, 211, 238, 0.25)';
           ctx.strokeStyle = w.fatigued ? '#94a3b8' : (w.color || '#22d3ee'); ctx.lineWidth = 2;
-          ctx.fillRect(-26, -6, 52, 12); ctx.strokeRect(-26, -6, 52, 12); ctx.restore();
+          ctx.fillRect(-halfW, -6, halfW * 2, 12); ctx.strokeRect(-halfW, -6, halfW * 2, 12); ctx.restore();
+        }
+
+        for (const g of afterimages) {
+          const a = Math.max(0, g.life / g.maxLife) * 0.42;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(g.x, g.y);
+          ctx.rotate(g.ang);
+          ctx.scale(1.22, 0.84);
+          ctx.beginPath(); ctx.arc(0, 0, g.r, 0, Math.PI * 2);
+          ctx.fillStyle = g.color;
+          ctx.fill();
+          ctx.restore();
         }
 
         if (hasWaveBots()) {
           for (const b of bots) {
-            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = b.warden ? '#f43f5e' : '#fb7185'; ctx.fill();
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fillStyle = (b.hitFlash || 0) > 0 ? '#ffffff' : (b.warden ? '#f43f5e' : '#fb7185');
+            ctx.fill();
             if (b.telegraph > 0.15) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 6, 0, Math.PI * 2); ctx.strokeStyle = `rgba(254, 240, 138, ${b.telegraph * 0.9})`; ctx.lineWidth = 2.2; ctx.stroke(); }
           }
         }
@@ -1446,7 +1573,10 @@
           ctx.beginPath(); ctx.arc(s.x, s.y, s.parried ? 6 : (s.boosted ? 5.5 : 4), 0, Math.PI * 2);
           ctx.fillStyle = s.parried ? '#67e8f9' : (s.fromPlayer ? (s.boosted ? '#fbbf24' : s.color) : '#fda4af'); ctx.fill();
         }
-        for (const p of sparks) { ctx.globalAlpha = Math.max(0, p.life * 2.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+        for (const p of sparks) {
+          const sz = p.size || 5;
+          ctx.globalAlpha = Math.max(0, p.life * 2.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+        }
         for (const p of popups) {
           ctx.globalAlpha = Math.min(1, (p.life / (p.maxLife || 0.72)) * 1.4); ctx.fillStyle = p.color;
           ctx.font = `900 ${p.size || 11}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.text, p.x, p.y);
@@ -1571,7 +1701,7 @@
       soundBtn.onclick = () => { sfxOn = !sfxOn; soundBtn.textContent = `SFX: ${sfxOn ? 'On' : 'Off'}`; };
       exportBtn.onclick = () => {
         const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v23-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v24-stats.json'; a.click();
       };
       clearBtn.onclick = () => {
         if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Confirm Clear'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear Stats'; }, 2500); return; }
