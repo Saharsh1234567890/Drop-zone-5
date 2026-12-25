@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v30)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v31)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -124,7 +124,7 @@
     .wrap.duel-mode .orb-only { display: none; }
 
     .arena {
-      position: relative; width: 100%; aspect-ratio: 16 / 10;
+      position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 440px;
       border-radius: 14px; overflow: hidden; background: #050811;
       border: 1px solid rgba(255, 255, 255, 0.09); touch-action: none;
     }
@@ -134,21 +134,29 @@
     canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 
     .lobby-overlay, .post-overlay {
-      position: absolute; inset: 0; background: rgba(5, 8, 17, 0.96);
+      position: absolute; inset: 0; background: rgba(5, 8, 17, 0.97);
       display: flex; flex-direction: column; justify-content: center;
       padding: 18px; gap: 14px; z-index: 7;
     }
     .lobby-overlay.hidden, .post-overlay.hidden { display: none; }
-    .post-overlay { justify-content: space-between; overflow-y: auto; z-index: 8; }
+    .post-overlay { justify-content: flex-start; overflow-y: auto; z-index: 20; }
     .post-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .post-title { font-size: clamp(22px, 3.2vw, 30px); font-weight: 900; letter-spacing: 0.02em; }
     .post-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
     .post-summary-strip {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
     }
+    .breakdown-tile {
+      background: rgba(16, 24, 41, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .breakdown-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .breakdown-val { font-size: 14px; font-weight: 900; color: #f8fafc; font-variant-numeric: tabular-nums; }
     .post-cards {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-      flex: 1 1 auto; align-content: start;
+      align-content: start;
     }
     .post-cards.single-col { grid-template-columns: 1fr; }
     .fighter-card {
@@ -177,7 +185,7 @@
     }
     .stat-row span { color: var(--muted); }
     .stat-row strong { color: #f8fafc; font-weight: 800; }
-    .post-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .post-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; }
 
     .lobby-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .lobby-title { font-size: clamp(20px, 3vw, 28px); font-weight: 900; letter-spacing: 0.03em; }
@@ -287,7 +295,7 @@
       .wrap.two-pad .top-vitals { grid-template-columns: 1fr; }
     }
     @media (max-width: 560px) {
-      .arena { aspect-ratio: 4 / 3; }
+      .arena { aspect-ratio: 4 / 3; min-height: 380px; }
       .hp-bar { width: 58px; height: 10px; }
       .shd-bar { width: 46px; }
       .touch-stick { width: 86px; height: 86px; bottom: 10px; }
@@ -305,8 +313,8 @@
         <div class="pill">Clock: <strong id="clock">08:00</strong></div>
         <div class="pill">Sector: <strong id="zone">1/5 · W1/3</strong></div>
         <div class="pill gun" id="gunStatus">Gun: Base</div>
-        <div class="pill super" id="superStatus">P1 Super: <strong id="superText">0/500</strong></div>
-        <div class="pill orbs orb-only" id="orbsStatus">P1 Orbs: <strong id="orbsText">0/1000</strong></div>
+        <div class="pill super" id="superStatus">P1 Super: <strong id="superText">0/500 (500 left)</strong></div>
+        <div class="pill orbs orb-only" id="orbsStatus">P1 Orbs: <strong id="orbsText">0/1000 (1000 left)</strong></div>
         <div class="pill mode" id="modeStatus">1vBot</div>
         <div class="pill best">Best: <strong id="best">0</strong></div>
         <div class="pill score">Score: <strong id="score">0</strong></div>
@@ -341,8 +349,8 @@
             <span>SHD <strong id="p2ShdText">0/45</strong></span>
             <span class="shd-bar p2shd"><span class="shd-fill p2shd-fill" id="p2ShdFill"></span></span>
           </div>
-          <span>Super <strong id="p2SuperText">0/500</strong></span>
-          <span class="orb-only">Orbs <strong id="p2OrbsText">0/1000</strong></span>
+          <span>Super <strong id="p2SuperText">0/500 (500 left)</strong></span>
+          <span class="orb-only">Orbs <strong id="p2OrbsText">0/1000 (1000 left)</strong></span>
           <span>Ammo <strong id="p2Ammo">5/5</strong></span>
           <span>Builds <strong id="p2Builds">3</strong></span>
         </div>
@@ -516,7 +524,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v30',
+        storage: 'drop_zone_5_v31',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -634,7 +642,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, bestSector: 1, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v29') || localStorage.getItem('drop_zone_5_v28') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v30') || localStorage.getItem('drop_zone_5_v29') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -649,7 +657,7 @@
           dmgDealt: 0, gunDmg: 0, bombDmg: 0, orbDmg: 0, parryDmg: 0,
           dmgTaken: 0, shotsFired: 0, pelletsFired: 0, pelletsHit: 0,
           crits: 0, parries: 0, bombsLaunched: 0, orbsLaunched: 0,
-          elims: 0, wardenElims: 0, deaths: 0, knocked: 0, revivesGiven: 0,
+          elims: 0, wardenElims: 0, deaths: 0, finalDeaths: 0, knocked: 0, revivesGiven: 0,
           wallsPlaced: 0, boxesPlaced: 0, dashes: 0,
           hpPickups: 0, shdPickups: 0, dmgPickups: 0
         };
@@ -857,6 +865,12 @@
         return '♥'.repeat(c) + '♡'.repeat(CONFIG.duelHearts - c);
       }
 
+      function formatSuperLabel(cur, req) {
+        const c = Math.floor(cur);
+        if (c >= req) return 'READY!';
+        return `${c}/${req} (${req - c} left)`;
+      }
+
       function syncHud() {
         const cur1 = Math.max(0, Math.round(p1.hp));
         const cur2 = Math.max(0, Math.round(p2.hp));
@@ -878,18 +892,15 @@
         gunStatusEl.classList.toggle('boosted', p1.dmgBoostTimer > 0 || p1.overheated);
 
         const p1Ready = p1.superDmg >= CONFIG.superReqDmg;
-        superTextEl.textContent = p1Ready ? 'READY!' : `${Math.floor(p1.superDmg)}/${CONFIG.superReqDmg}`;
+        superTextEl.textContent = formatSuperLabel(p1.superDmg, CONFIG.superReqDmg);
         superStatusEl.classList.toggle('ready', p1Ready);
 
         const p1OrbReady = p1.orbDmg >= CONFIG.miniOrbReqDmg;
-        orbsTextEl.textContent = p1OrbReady ? 'READY!' : `${Math.floor(p1.orbDmg)}/${CONFIG.miniOrbReqDmg}`;
+        orbsTextEl.textContent = formatSuperLabel(p1.orbDmg, CONFIG.miniOrbReqDmg);
         orbsStatusEl.classList.toggle('ready', p1OrbReady);
 
-        const p2Ready = p2.superDmg >= CONFIG.superReqDmg;
-        p2SuperTextEl.textContent = p2Ready ? 'READY!' : `${Math.floor(p2.superDmg)}/${CONFIG.superReqDmg}`;
-
-        const p2OrbReady = p2.orbDmg >= CONFIG.miniOrbReqDmg;
-        p2OrbsTextEl.textContent = p2OrbReady ? 'READY!' : `${Math.floor(p2.orbDmg)}/${CONFIG.miniOrbReqDmg}`;
+        p2SuperTextEl.textContent = formatSuperLabel(p2.superDmg, CONFIG.superReqDmg);
+        p2OrbsTextEl.textContent = formatSuperLabel(p2.orbDmg, CONFIG.miniOrbReqDmg);
 
         ammoEl.textContent = p1.reloadTimer > 0 ? 'RLD' : `${p1.ammo}/${CONFIG.magSize}`;
         p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'RLD' : `${p2.ammo}/${CONFIG.magSize}`;
@@ -1324,6 +1335,8 @@
           if (attackerId && fighterStats[attackerId]) fighterStats[attackerId].elims += 1;
           if (f.id === 1) p1Hearts = Math.max(0, p1Hearts - 1);
           else p2Hearts = Math.max(0, p2Hearts - 1);
+          if (p1Hearts <= 0) fighterStats[1].finalDeaths += 1;
+          if (p2Hearts <= 0) fighterStats[2].finalDeaths += 1;
           if (isHumanDuel() && p1Hearts > 0 && p2Hearts > 0) {
             const keepSuper1 = p1.superDmg, keepSuper2 = p2.superDmg;
             shots = []; walls = []; bombs = []; miniOrbs = []; boosts = []; pendingBoosts = []; afterimages = [];
@@ -1387,9 +1400,12 @@
 
       function renderFighterCard(title, badge, fs, mode, isP2 = false) {
         const acc = fs.pelletsFired > 0 ? `${Math.round((fs.pelletsHit / fs.pelletsFired) * 100)}%` : '0%';
+        const curSuper = isP2 ? p2.superDmg : p1.superDmg;
+        const curOrb = isP2 ? p2.orbDmg : p1.orbDmg;
         const rows = [
           ['DMG Dealt', fs.dmgDealt],
           ['Elims', fs.elims],
+          ['Bomb Left', formatSuperLabel(curSuper, CONFIG.superReqDmg)],
           ['Accuracy', `${acc} (${fs.pelletsHit}/${fs.pelletsFired})`],
           ['Crits', fs.crits],
           ['Gun DMG', fs.gunDmg],
@@ -1405,12 +1421,13 @@
           rows.splice(2, 0, ['Deaths', fs.deaths]);
         } else {
           rows.splice(2, 0, ['Warden Elims', fs.wardenElims]);
+          rows.splice(4, 0, ['Orbs Left', formatSuperLabel(curOrb, CONFIG.miniOrbReqDmg)]);
           rows.push(['Swarm Orbs', `${fs.orbsLaunched} (${fs.orbDmg} DMG)`]);
         }
         if (mode === '2vBot') {
           rows.splice(2, 0, ['Knocked', fs.knocked]);
           rows.push(['Revives Given', fs.revivesGiven]);
-          rows.push(['Final Deaths', fs.hp <= 0 && !p1.downed && !isP2 ? 1 : (isP2 && p2.hp <= 0 && !p2.downed ? 1 : 0)]);
+          rows.push(['Final Deaths', fs.finalDeaths]);
         }
         return (
           `<div class="fighter-card ${isP2 ? 'p2' : 'p1'}">` +
@@ -1496,7 +1513,10 @@
           postCards.innerHTML = renderFighterCard('Player 1', `Sector ${sector} · W${wave}`, p1Fs, matchType, false);
         }
 
+        lobbyOverlay.classList.add('hidden');
+        pauseOverlay.classList.remove('show');
         postMatchScreen.classList.remove('hidden');
+        postMatchScreen.scrollTop = 0;
         barFocusIdx = -1;
         updateFocusVisuals();
       }
@@ -1535,7 +1555,11 @@
 
       function updateFighter(f, mx, my, ax, ay, fireHeld, dt) {
         f.muzzleFlash = Math.max(0, f.muzzleFlash - dt); f.recoil = Math.max(0, f.recoil - dt * 10); f.hitFlash = Math.max(0, f.hitFlash - dt);
-        if (f.downed) { f.downedTimer = Math.max(0, f.downedTimer - dt); if (f.downedTimer <= 0) { f.downed = false; f.hp = 0; fighterStats[f.id].deaths += 1; } return; }
+        if (f.downed) {
+          f.downedTimer = Math.max(0, f.downedTimer - dt);
+          if (f.downedTimer <= 0) { f.downed = false; f.hp = 0; fighterStats[f.id].deaths += 1; fighterStats[f.id].finalDeaths += 1; }
+          return;
+        }
         if (f.hp <= 0) return;
         f.fireCd = Math.max(0, f.fireCd - dt); f.dashCd = Math.max(0, f.dashCd - dt); f.dashTimer = Math.max(0, f.dashTimer - dt);
         f.invuln = Math.max(0, f.invuln - dt); f.bounceCd = Math.max(0, f.bounceCd - dt); f.lastBuildAge += dt;
@@ -1637,9 +1661,7 @@
         if (pressed(11) && !prev.r3) toggleFullscreen();
         if (pressed(8) && !prev.view) togglePause();
         if (pressed(9) && !prev.menu && !active) {
-          if (!lobbyOverlay.classList.contains('hidden')) startDrop();
-          else if (!postMatchScreen.classList.contains('hidden')) startDrop();
-          else startDrop();
+          startDrop();
         }
         if (active && !paused && roundResetTimer <= 0 && !f.downed && f.hp > 0) {
           const lb = pressed(4), rb = pressed(5);
@@ -1778,10 +1800,10 @@
             return true;
           });
 
-          if (matchType === '1vBot' && p1.hp <= 0) { fighterStats[1].deaths += 1; return endRound('Health depleted — break locked', 0); }
+          if (matchType === '1vBot' && p1.hp <= 0) { fighterStats[1].deaths += 1; fighterStats[1].finalDeaths += 1; return endRound('Health depleted — break locked', 0); }
           if (matchType === '2vBot' && (p1.hp <= 0 || p1.downed) && (p2.hp <= 0 || p2.downed)) {
-            if (!p1.downed && p1.hp <= 0) fighterStats[1].deaths += 1;
-            if (!p2.downed && p2.hp <= 0) fighterStats[2].deaths += 1;
+            if (!p1.downed && p1.hp <= 0) { fighterStats[1].deaths += 1; fighterStats[1].finalDeaths += 1; }
+            if (!p2.downed && p2.hp <= 0) { fighterStats[2].deaths += 1; fighterStats[2].finalDeaths += 1; }
             return endRound('Both strikers down — break locked', 0);
           }
 
@@ -2159,7 +2181,7 @@
       function exportStatsJson() {
         const payload = { stats, lastMatch: lastReport };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v30-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v31-stats.json'; a.click();
       }
       exportBtn.onclick = exportStatsJson;
       postExportBtn.onclick = exportStatsJson;
