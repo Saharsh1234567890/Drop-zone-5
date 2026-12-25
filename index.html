@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drop Zone 5 — High-Skill Tactical Arena (v31)</title>
+  <title>Drop Zone 5 — High-Skill Tactical Arena (v33)</title>
   <style>
     :root {
       --bg: #070b14;
@@ -121,6 +121,7 @@
     .pill.gun.boosted { border: 1px solid rgba(251, 191, 36, 0.75); color: #fde047; background: rgba(251, 191, 36, 0.16); }
     .pill.super.ready { border: 1px solid rgba(244, 63, 94, 0.85); color: #fda4af; background: rgba(244, 63, 94, 0.2); font-weight: 800; }
     .pill.orbs.ready { border: 1px solid rgba(52, 211, 153, 0.9); color: #6ee7b7; background: rgba(16, 185, 129, 0.22); font-weight: 800; }
+    .pill.zone-super.ready { border: 1px solid rgba(56, 189, 248, 0.9); color: #bae6fd; background: rgba(14, 165, 233, 0.24); font-weight: 800; }
     .wrap.duel-mode .orb-only { display: none; }
 
     .arena {
@@ -265,7 +266,8 @@
     }
     .touch-stick.aim .touch-knob { background: rgba(250, 204, 21, 0.6); }
     .touch-actions { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
-    .pad-btn { width: 72px; height: 32px; border-radius: 10px; font-size: 10px; font-weight: 700; touch-action: none; }
+    .pad-btn { width: 72px; height: 30px; border-radius: 10px; font-size: 10px; font-weight: 700; touch-action: none; }
+    .pad-zone { background: rgba(14, 165, 233, 0.32); border: 1px solid rgba(125, 211, 252, 0.9); color: #e0f2fe; }
     .pad-orbs { background: rgba(16, 185, 129, 0.3); border: 1px solid rgba(52, 211, 153, 0.9); color: #a7f3d0; }
     .pad-bomb { background: rgba(244, 63, 94, 0.3); border: 1px solid rgba(251, 113, 133, 0.85); color: #fecdd3; }
     .pad-fire { background: rgba(250, 204, 21, 0.25); border: 1px solid rgba(250, 204, 21, 0.75); color: #fef08a; }
@@ -302,7 +304,7 @@
       .touch-stick.move { left: 10px; }
       .touch-stick.aim { right: 80px; }
       .touch-knob { width: 34px; height: 34px; }
-      .pad-btn { width: 62px; height: 28px; }
+      .pad-btn { width: 62px; height: 26px; }
     }
   </style>
 </head>
@@ -315,6 +317,7 @@
         <div class="pill gun" id="gunStatus">Gun: Base</div>
         <div class="pill super" id="superStatus">P1 Super: <strong id="superText">0/500 (500 left)</strong></div>
         <div class="pill orbs orb-only" id="orbsStatus">P1 Orbs: <strong id="orbsText">0/1000 (1000 left)</strong></div>
+        <div class="pill zone-super orb-only" id="zoneSuperStatus">P1 Zone: <strong id="zoneSuperText">0/1500 (1500 left)</strong></div>
         <div class="pill mode" id="modeStatus">1vBot</div>
         <div class="pill best">Best: <strong id="best">0</strong></div>
         <div class="pill score">Score: <strong id="score">0</strong></div>
@@ -351,6 +354,7 @@
           </div>
           <span>Super <strong id="p2SuperText">0/500 (500 left)</strong></span>
           <span class="orb-only">Orbs <strong id="p2OrbsText">0/1000 (1000 left)</strong></span>
+          <span class="orb-only">Zone <strong id="p2ZoneText">0/1500 (1500 left)</strong></span>
           <span>Ammo <strong id="p2Ammo">5/5</strong></span>
           <span>Builds <strong id="p2Builds">3</strong></span>
         </div>
@@ -375,9 +379,9 @@
                 <div class="mode-orb-row"><span class="orb p1"></span><span class="orb bot"></span></div>
                 <div class="mode-name">1vBot</div>
                 <ul class="mode-list">
-                  <li><strong>Bots:</strong> 5-sector wave ladder + Wardens</li>
-                  <li><strong>Super:</strong> 500 DMG → 100 core / 50 outer bomb</li>
-                  <li><strong>Swarm:</strong> 1000 DMG → 10 mini orbs (6 DMG, 13 HP)</li>
+                  <li><strong>Super:</strong> 500 DMG → Bomb (100/50)</li>
+                  <li><strong>Swarm:</strong> 1000 DMG → 10 Mini Orbs</li>
+                  <li><strong>Zone:</strong> 1500 DMG → 170 px heal/drain</li>
                 </ul>
               </div>
               <div class="mode-cta">Click or A for input options</div>
@@ -390,7 +394,7 @@
                 <ul class="mode-list">
                   <li><strong>Next step:</strong> Bot or Other Player</li>
                   <li><strong>Lives:</strong> 3 hearts each (♥♥♥)</li>
-                  <li><strong>Super:</strong> 500-DMG bombs (No mini orbs)</li>
+                  <li><strong>Super:</strong> 500-DMG bombs only</li>
                 </ul>
               </div>
               <div class="mode-cta">Click or A for Bot / Other Player</div>
@@ -401,9 +405,9 @@
                 <div class="mode-orb-row"><span class="orb p1"></span><span class="orb p2"></span><span class="orb bot"></span></div>
                 <div class="mode-name">2vBot</div>
                 <ul class="mode-list">
-                  <li><strong>Bots:</strong> Reinforced waves + revives</li>
-                  <li><strong>Super:</strong> 500-DMG bombs for P1 &amp; P2</li>
-                  <li><strong>Swarm:</strong> 1000 DMG → 10 mini orbs (6 DMG, 13 HP)</li>
+                  <li><strong>Swarm:</strong> 1000 DMG → 10 Mini Orbs</li>
+                  <li><strong>Zone:</strong> 1500 DMG → 170 px heal/drain</li>
+                  <li><strong>Squad:</strong> Revives + reinforced waves</li>
                 </ul>
               </div>
               <div class="mode-cta">Click or A to start directly</div>
@@ -442,7 +446,7 @@
           <div class="sub-grid">
             <button type="button" class="input-choice" id="pickTouch">
               <strong>Touchscreen</strong>
-              <span>Shows move/aim joysticks and action buttons (Orbs, Bomb, Dash, Box, Wall, Fire) + WASD/Mouse.</span>
+              <span>Shows move/aim joysticks and action buttons (Zone, Orbs, Bomb, Dash, Box, Wall, Fire) + WASD/Mouse.</span>
             </button>
             <button type="button" class="input-choice" id="pickController">
               <strong>Controller</strong>
@@ -483,6 +487,7 @@
       <div class="touch-stick move" id="moveStick" aria-label="Move joystick"><div class="touch-knob" id="moveKnob"></div></div>
       <div class="touch-stick aim" id="aimStick" aria-label="Aim and view joystick"><div class="touch-knob" id="aimKnob"></div></div>
       <div class="touch-actions">
+        <button type="button" class="pad-btn pad-zone orb-only" id="zoneBtn">ZONE</button>
         <button type="button" class="pad-btn pad-orbs orb-only" id="orbsBtn">ORBS</button>
         <button type="button" class="pad-btn pad-bomb" id="bombBtn">BOMB</button>
         <button type="button" class="pad-btn pad-dash" id="dashBtn">DASH</button>
@@ -510,7 +515,7 @@
 
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Super:</strong> 500 DMG → Bomb (100/50) · <strong>Swarm (1vBot/2vBot):</strong> 1000 DMG → 10 Mini Orbs (6 DMG, 13 HP) · <strong>Xbox:</strong> D-Pad Up bomb · D-Pad Down orbs · RT fire · B wall · X box · Y dash · LB/RB reload · <strong>Touch:</strong> G bomb · H orbs · R reload
+      <strong>Wave Supers:</strong> 500 Bomb · 1000 Swarm · 1500 Zone (170 px, +1 HP/s allies, -1 HP/s bots) · <strong>Xbox:</strong> D-Pad Up bomb · D-Pad Down orbs · D-Pad Left zone · <strong>Touch:</strong> G bomb · H orbs · J zone
     </div>
   </div>
 
@@ -524,7 +529,7 @@
         capMs: 8 * 60 * 1000,
         totalSectors: 5,
         wavesPerSector: 3,
-        storage: 'drop_zone_5_v31',
+        storage: 'drop_zone_5_v33',
         maxHp: 130,
         maxShd: 45,
         duelHearts: 3,
@@ -557,6 +562,12 @@
         miniOrbDmg: 6,
         miniOrbHp: 13,
         miniOrbHitCd: 0.45,
+        zoneReqDmg: 1500,
+        zoneRadius: 85,
+        zoneDurationSec: 10.0,
+        zoneTickSec: 1.0,
+        zoneHealPerSec: 1,
+        zoneDrainPerSec: 1,
         sectors: {
           1: { baseBots: 3, hp: 95,  dmg: 11, speed: 120, fireCd: 1.45, acc: 0.14 },
           2: { baseBots: 4, hp: 115, dmg: 13, speed: 138, fireCd: 1.25, acc: 0.22 },
@@ -609,8 +620,11 @@
       const superTextEl = document.getElementById('superText');
       const orbsStatusEl = document.getElementById('orbsStatus');
       const orbsTextEl = document.getElementById('orbsText');
+      const zoneSuperStatusEl = document.getElementById('zoneSuperStatus');
+      const zoneSuperTextEl = document.getElementById('zoneSuperText');
       const p2SuperTextEl = document.getElementById('p2SuperText');
       const p2OrbsTextEl = document.getElementById('p2OrbsText');
+      const p2ZoneTextEl = document.getElementById('p2ZoneText');
       const ammoEl = document.getElementById('ammo');
       const p2AmmoEl = document.getElementById('p2Ammo');
       const buildsEl = document.getElementById('builds');
@@ -633,6 +647,7 @@
       const moveKnob = document.getElementById('moveKnob');
       const aimStick = document.getElementById('aimStick');
       const aimKnob = document.getElementById('aimKnob');
+      const zoneBtn = document.getElementById('zoneBtn');
       const orbsBtn = document.getElementById('orbsBtn');
       const bombBtn = document.getElementById('bombBtn');
       const dashBtn = document.getElementById('dashBtn');
@@ -642,7 +657,7 @@
 
       let stats = { best: 0, drops: 0, totalElims: 0, p1Wins: 0, p2Wins: 0, coopBest: 0, bestSector: 1, recentBoosts: [] };
       try {
-        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v30') || localStorage.getItem('drop_zone_5_v29') || '{}');
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storage) || localStorage.getItem('drop_zone_5_v32') || localStorage.getItem('drop_zone_5_v31') || '{}');
         stats = {
           best: +saved.best || 0, drops: +saved.drops || 0, totalElims: +saved.totalElims || 0,
           p1Wins: +saved.p1Wins || 0, p2Wins: +saved.p2Wins || 0, coopBest: +saved.coopBest || 0,
@@ -654,9 +669,9 @@
 
       function createFighterTelemetry() {
         return {
-          dmgDealt: 0, gunDmg: 0, bombDmg: 0, orbDmg: 0, parryDmg: 0,
+          dmgDealt: 0, gunDmg: 0, bombDmg: 0, orbDmg: 0, parryDmg: 0, zoneDrainDmg: 0,
           dmgTaken: 0, shotsFired: 0, pelletsFired: 0, pelletsHit: 0,
-          crits: 0, parries: 0, bombsLaunched: 0, orbsLaunched: 0,
+          crits: 0, parries: 0, bombsLaunched: 0, orbsLaunched: 0, zonesLaunched: 0,
           elims: 0, wardenElims: 0, deaths: 0, finalDeaths: 0, knocked: 0, revivesGiven: 0,
           wallsPlaced: 0, boxesPlaced: 0, dashes: 0,
           hpPickups: 0, shdPickups: 0, dmgPickups: 0
@@ -673,11 +688,11 @@
       let roundResetTimer = 0;
       let pendingBoosts = [];
       let sector = 1, wave = 1, elims = 0, score = 0;
-      let matchTelemetry = { dmgDealt: 0, orbsLaunched: 0, parries: 0, bestSector: 1, wavesCleared: 0 };
+      let matchTelemetry = { dmgDealt: 0, orbsLaunched: 0, zonesLaunched: 0, parries: 0, bestSector: 1, wavesCleared: 0 };
       let fighterStats = { 1: createFighterTelemetry(), 2: createFighterTelemetry() };
       let lastReport = null;
       let p1Hearts = CONFIG.duelHearts, p2Hearts = CONFIG.duelHearts;
-      let bots = [], miniOrbs = [], shots = [], walls = [], bombs = [], blasts = [], sparks = [], popups = [];
+      let bots = [], miniOrbs = [], zones = [], shots = [], walls = [], bombs = [], blasts = [], sparks = [], popups = [];
       let afterimages = [], ripples = [];
       let boosts = [], nextBoostIn = 6;
       let recentBoosts = stats.recentBoosts.slice();
@@ -707,6 +722,7 @@
         if (source === 'bomb') fs.bombDmg += v;
         else if (source === 'orb') fs.orbDmg += v;
         else if (source === 'parry') fs.parryDmg += v;
+        else if (source === 'zone') fs.zoneDrainDmg += v;
         else fs.gunDmg += v;
         if (ownerId === 1 || isHumanDuel() || matchType === '2vBot') matchTelemetry.dmgDealt += v;
       }
@@ -769,6 +785,7 @@
       }
 
       function showLobbyPanel(panel) {
+        postMatchScreen.style.display = '';
         postMatchScreen.classList.add('hidden');
         lobbyPanelState = panel;
         subFocusIdx = 0;
@@ -782,7 +799,7 @@
       function makeFighter(id, x, y, aimAngle, color) {
         return {
           id, x, y, vx: 0, vy: 0, r: 14, color,
-          hp: CONFIG.maxHp, shieldHp: 0, dmgBoostTimer: 0, superDmg: 0, orbDmg: 0,
+          hp: CONFIG.maxHp, shieldHp: 0, dmgBoostTimer: 0, superDmg: 0, orbDmg: 0, zoneDmg: 0,
           ammo: CONFIG.magSize,
           reloadTimer: 0, reloadDur: CONFIG.reloadSec, reloadAttempted: false,
           heat: 0, overheated: false, fireCd: 0, spread: 0,
@@ -899,8 +916,13 @@
         orbsTextEl.textContent = formatSuperLabel(p1.orbDmg, CONFIG.miniOrbReqDmg);
         orbsStatusEl.classList.toggle('ready', p1OrbReady);
 
+        const p1ZoneReady = p1.zoneDmg >= CONFIG.zoneReqDmg;
+        zoneSuperTextEl.textContent = formatSuperLabel(p1.zoneDmg, CONFIG.zoneReqDmg);
+        zoneSuperStatusEl.classList.toggle('ready', p1ZoneReady);
+
         p2SuperTextEl.textContent = formatSuperLabel(p2.superDmg, CONFIG.superReqDmg);
         p2OrbsTextEl.textContent = formatSuperLabel(p2.orbDmg, CONFIG.miniOrbReqDmg);
+        p2ZoneTextEl.textContent = formatSuperLabel(p2.zoneDmg, CONFIG.zoneReqDmg);
 
         ammoEl.textContent = p1.reloadTimer > 0 ? 'RLD' : `${p1.ammo}/${CONFIG.magSize}`;
         p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'RLD' : `${p2.ammo}/${CONFIG.magSize}`;
@@ -937,6 +959,47 @@
             tone(1120, 0.18, 'sine', 0.08);
           }
         }
+        if (hasWaveBots() && f.zoneDmg < CONFIG.zoneReqDmg) {
+          const prevZ = f.zoneDmg;
+          f.zoneDmg = Math.min(CONFIG.zoneReqDmg, f.zoneDmg + dmg);
+          if (prevZ < CONFIG.zoneReqDmg && f.zoneDmg >= CONFIG.zoneReqDmg) {
+            const tag = f.id === 1 ? 'P1' : 'P2';
+            addPopup(f.x, f.y - 70, `${tag} 170PX ZONE READY!`, '#7dd3fc', 0, -24, 1.4, 14);
+            tone(1260, 0.18, 'triangle', 0.08);
+          }
+        }
+      }
+
+      function launchZone(f) {
+        if (!active || paused || roundResetTimer > 0 || !hasWaveBots() || f.downed || f.hp <= 0) return;
+        if (f.zoneDmg < CONFIG.zoneReqDmg) {
+          addPopup(f.x, f.y - 24, `ZONE NEED ${Math.ceil(CONFIG.zoneReqDmg - f.zoneDmg)} DMG`, '#7dd3fc');
+          return;
+        }
+        f.zoneDmg = 0;
+        matchTelemetry.zonesLaunched += 1;
+        fighterStats[f.id].zonesLaunched += 1;
+        let zx = f.x + Math.cos(f.aimAngle) * 75;
+        let zy = f.y + Math.sin(f.aimAngle) * 75;
+        const distFromCenter = Math.hypot(zx - 400, zy - 250);
+        const maxDist = Math.max(0, ringR - CONFIG.zoneRadius);
+        if (distFromCenter > maxDist && distFromCenter > 0.001) {
+          zx = 400 + ((zx - 400) / distFromCenter) * maxDist;
+          zy = 250 + ((zy - 250) / distFromCenter) * maxDist;
+        }
+        zones.push({
+          owner: f.id,
+          x: zx,
+          y: zy,
+          r: CONFIG.zoneRadius,
+          life: CONFIG.zoneDurationSec,
+          maxLife: CONFIG.zoneDurationSec,
+          tickAcc: 0
+        });
+        addRipple(zx, zy, CONFIG.zoneRadius, '#38bdf8', 0.45, 3.5);
+        addPopup(zx, zy - 26, '170PX ZONE DEPLOYED!', '#7dd3fc', 0, -20, 1.2, 13);
+        tone(640, 0.16, 'sine', 0.07);
+        syncHud();
       }
 
       function launchMiniOrbs(f) {
@@ -1339,7 +1402,7 @@
           if (p2Hearts <= 0) fighterStats[2].finalDeaths += 1;
           if (isHumanDuel() && p1Hearts > 0 && p2Hearts > 0) {
             const keepSuper1 = p1.superDmg, keepSuper2 = p2.superDmg;
-            shots = []; walls = []; bombs = []; miniOrbs = []; boosts = []; pendingBoosts = []; afterimages = [];
+            shots = []; walls = []; bombs = []; miniOrbs = []; zones = []; boosts = []; pendingBoosts = []; afterimages = [];
             nextBoostIn = 4.5 + Math.random() * 4;
             p1 = makeFighter(1, 260, 250, 0, '#38bdf8'); p1.superDmg = keepSuper1;
             p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c'); p2.superDmg = keepSuper2;
@@ -1366,17 +1429,19 @@
         clearTouchAndPointerInputs();
         hitstop = 0; shake = 0; ringPulse = 0; ringShock = 0; roundResetTimer = 0; viewOffset = { x: 0, y: 0 };
         sector = 1; wave = 1; elims = 0; score = 0;
-        matchTelemetry = { dmgDealt: 0, orbsLaunched: 0, parries: 0, bestSector: 1, wavesCleared: 0 };
+        matchTelemetry = { dmgDealt: 0, orbsLaunched: 0, zonesLaunched: 0, parries: 0, bestSector: 1, wavesCleared: 0 };
         fighterStats = { 1: createFighterTelemetry(), 2: createFighterTelemetry() };
         p1Hearts = CONFIG.duelHearts; p2Hearts = CONFIG.duelHearts;
-        shots = []; walls = []; bombs = []; miniOrbs = []; blasts = []; sparks = []; popups = []; afterimages = []; ripples = [];
+        shots = []; walls = []; bombs = []; miniOrbs = []; zones = []; blasts = []; sparks = []; popups = []; afterimages = []; ripples = [];
         boosts = []; pendingBoosts = []; nextBoostIn = 5.5 + Math.random() * 4;
         p1 = makeFighter(1, isTwoFighterBar() ? 260 : 290, 250, 0, '#38bdf8');
         p2 = makeFighter(2, 540, 250, Math.PI, '#fb923c');
         clockEl.textContent = '08:00';
         startBtn.textContent = matchType === '1vBot' ? 'Drop In (8-Min Cap)' : 'Start Match';
         pauseBtn.textContent = 'Pause';
-        pauseOverlay.classList.remove('show'); postMatchScreen.classList.add('hidden');
+        pauseOverlay.classList.remove('show');
+        postMatchScreen.style.display = '';
+        postMatchScreen.classList.add('hidden');
         lobbyOverlay.classList.toggle('hidden', !keepLobby);
         if (keepLobby) showLobbyPanel('modes');
         else { barFocusIdx = -1; updateFocusVisuals(); }
@@ -1400,12 +1465,13 @@
 
       function renderFighterCard(title, badge, fs, mode, isP2 = false) {
         const acc = fs.pelletsFired > 0 ? `${Math.round((fs.pelletsHit / fs.pelletsFired) * 100)}%` : '0%';
-        const curSuper = isP2 ? p2.superDmg : p1.superDmg;
-        const curOrb = isP2 ? p2.orbDmg : p1.orbDmg;
+        const f = isP2 ? p2 : p1;
+        const hpLabel = f.downed ? `DOWNED (0/${CONFIG.maxHp})` : `${Math.max(0, Math.round(f.hp))}/${CONFIG.maxHp}`;
         const rows = [
+          ['HP Left', hpLabel],
           ['DMG Dealt', fs.dmgDealt],
           ['Elims', fs.elims],
-          ['Bomb Left', formatSuperLabel(curSuper, CONFIG.superReqDmg)],
+          ['Bomb Left', formatSuperLabel(f.superDmg, CONFIG.superReqDmg)],
           ['Accuracy', `${acc} (${fs.pelletsHit}/${fs.pelletsFired})`],
           ['Crits', fs.crits],
           ['Gun DMG', fs.gunDmg],
@@ -1418,14 +1484,16 @@
           ['DMG Taken', fs.dmgTaken]
         ];
         if (isDuelMode()) {
-          rows.splice(2, 0, ['Deaths', fs.deaths]);
+          rows.splice(3, 0, ['Deaths', fs.deaths]);
         } else {
-          rows.splice(2, 0, ['Warden Elims', fs.wardenElims]);
-          rows.splice(4, 0, ['Orbs Left', formatSuperLabel(curOrb, CONFIG.miniOrbReqDmg)]);
+          rows.splice(3, 0, ['Warden Elims', fs.wardenElims]);
+          rows.splice(5, 0, ['Orbs Left', formatSuperLabel(f.orbDmg, CONFIG.miniOrbReqDmg)]);
+          rows.splice(6, 0, ['Zone Left', formatSuperLabel(f.zoneDmg, CONFIG.zoneReqDmg)]);
           rows.push(['Swarm Orbs', `${fs.orbsLaunched} (${fs.orbDmg} DMG)`]);
+          rows.push(['Zones Used', `${fs.zonesLaunched} (${fs.zoneDrainDmg} DMG)`]);
         }
         if (mode === '2vBot') {
-          rows.splice(2, 0, ['Knocked', fs.knocked]);
+          rows.splice(3, 0, ['Knocked', fs.knocked]);
           rows.push(['Revives Given', fs.revivesGiven]);
           rows.push(['Final Deaths', fs.finalDeaths]);
         }
@@ -1466,6 +1534,8 @@
           elims,
           wavesCleared: matchTelemetry.wavesCleared,
           bestSector: hasWaveBots() ? bestSec : null,
+          p1Hp: Math.max(0, Math.round(p1.hp)),
+          p2Hp: isTwoFighterBar() ? Math.max(0, Math.round(p2.hp)) : undefined,
           p1HeartsRemaining: isDuelMode() ? p1Hearts : null,
           p2HeartsRemaining: isDuelMode() ? p2Hearts : null,
           fighters: {
@@ -1515,6 +1585,7 @@
 
         lobbyOverlay.classList.add('hidden');
         pauseOverlay.classList.remove('show');
+        postMatchScreen.style.display = 'flex';
         postMatchScreen.classList.remove('hidden');
         postMatchScreen.scrollTop = 0;
         barFocusIdx = -1;
@@ -1667,12 +1738,13 @@
           const lb = pressed(4), rb = pressed(5);
           if (pressed(12) && !prev.dUp) launchSuperBomb(f);
           if (pressed(13) && !prev.dDown) launchMiniOrbs(f);
+          if (pressed(14) && !prev.dLeft) launchZone(f);
           if (pressed(3) && !prev.y) dash(f);
           if (pressed(1) && !prev.b) { placeWall(f); f.buildMode = false; }
           if (pressed(2) && !prev.x) { placeBox(f); f.buildMode = false; }
           if ((lb && !prev.lb) || (rb && !prev.rb)) triggerReload(f);
         }
-        prev.r3 = pressed(11); prev.view = pressed(8); prev.menu = pressed(9); prev.dUp = pressed(12); prev.dDown = pressed(13);
+        prev.r3 = pressed(11); prev.view = pressed(8); prev.menu = pressed(9); prev.dUp = pressed(12); prev.dDown = pressed(13); prev.dLeft = pressed(14);
         prev.y = pressed(3); prev.b = pressed(1); prev.x = pressed(2); prev.lb = pressed(4); prev.rb = pressed(5);
         return { mx, my, ax, ay, fire: rt };
       }
@@ -1726,6 +1798,40 @@
             viewOffset.x += (p1ax * 60 - viewOffset.x) * Math.min(1, dt * 7);
             viewOffset.y += (p1ay * 42 - viewOffset.y) * Math.min(1, dt * 7);
           } else { viewOffset.x *= Math.max(0, 1 - dt * 6); viewOffset.y *= Math.max(0, 1 - dt * 6); }
+
+          zones = zones.filter((z) => {
+            z.life -= dt;
+            z.tickAcc += dt;
+            if (z.tickAcc >= CONFIG.zoneTickSec) {
+              z.tickAcc -= CONFIG.zoneTickSec;
+              const allies = matchType === '2vBot' ? [p1, p2] : [p1];
+              for (const ally of allies) {
+                if (!ally.downed && ally.hp > 0 && ally.hp < CONFIG.maxHp && Math.hypot(ally.x - z.x, ally.y - z.y) <= z.r + ally.r) {
+                  ally.hp = Math.min(CONFIG.maxHp, ally.hp + CONFIG.zoneHealPerSec);
+                  addPopup(ally.x, ally.y - 22, `+${CONFIG.zoneHealPerSec} HP`, '#4ade80', 0, -18, 0.65, 11);
+                }
+              }
+              for (let i = bots.length - 1; i >= 0; i--) {
+                const b = bots[i];
+                if (Math.hypot(b.x - z.x, b.y - z.y) <= z.r + b.r) {
+                  b.hp -= CONFIG.zoneDrainPerSec;
+                  recordDamageDealt(z.owner, CONFIG.zoneDrainPerSec, 'zone');
+                  addPopup(b.x, b.y - b.r - 10, `-${CONFIG.zoneDrainPerSec}`, '#7dd3fc', 0, -16, 0.6, 11);
+                  if (b.hp <= 0) {
+                    bots.splice(i, 1);
+                    elims += 1;
+                    score += b.warden ? 450 : 140;
+                    const ownerF = z.owner === 2 ? p2 : p1;
+                    ownerF.builds = Math.min(4, ownerF.builds + 1);
+                    fighterStats[ownerF.id].elims += 1;
+                    if (b.warden) fighterStats[ownerF.id].wardenElims += 1;
+                    burst(b.x, b.y, '#38bdf8', 14);
+                  }
+                }
+              }
+            }
+            return z.life > 0;
+          });
 
           for (const b of bots) {
             b.hitFlash = Math.max(0, (b.hitFlash || 0) - dt);
@@ -1943,6 +2049,7 @@
         ctx.fillStyle = f.hitFlash > 0 ? '#ffffff' : (f.invuln > 0 ? '#e2e8f0' : f.color); ctx.fill(); ctx.restore();
         if (f.superDmg >= CONFIG.superReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 9, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)'; ctx.lineWidth = 2; ctx.stroke(); }
         if (hasWaveBots() && f.orbDmg >= CONFIG.miniOrbReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 12, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
+        if (hasWaveBots() && f.zoneDmg >= CONFIG.zoneReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 15, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 1.8; ctx.stroke(); }
         if (f.shieldHp > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 6, 0, Math.PI * 2); ctx.strokeStyle = f.id === 1 ? 'rgba(96, 165, 250, 0.9)' : 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 2.5; ctx.stroke(); }
         if (f.dmgBoostTimer > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 3.5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; ctx.lineWidth = 1.8; ctx.stroke(); }
         if (f.reloadTimer > 0) {
@@ -1988,6 +2095,19 @@
         ctx.strokeStyle = ringShock > 0.15 ? '#f43f5e' : (ringPulse > 0.05 ? '#38bdf8' : (finalPressure ? '#f43f5e' : 'rgba(168, 85, 247, 0.85)'));
         ctx.lineWidth = 5 + ringPulse * 6 + ringShock * 5 + (finalPressure ? Math.sin(performance.now() * 0.01) * 1.5 + 1.5 : 0);
         ctx.stroke();
+
+        for (const z of zones) {
+          const alpha = Math.max(0.15, Math.min(0.65, z.life / z.maxLife));
+          ctx.save();
+          ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.22})`;
+          ctx.strokeStyle = `rgba(125, 211, 252, ${Math.min(1, alpha + 0.35)})`;
+          ctx.lineWidth = 2.5;
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#e0f2fe'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(`+1/-1 ${z.life.toFixed(1)}s`, z.x, z.y - z.r - 8);
+          ctx.restore();
+        }
 
         for (const mo of miniOrbs) {
           ctx.beginPath(); ctx.arc(mo.x, mo.y, mo.r, 0, Math.PI * 2);
@@ -2113,6 +2233,7 @@
       bindStick(moveStick, moveKnob, moveVec, () => movePid, (id) => { movePid = id; });
       bindStick(aimStick, aimKnob, aimVec, () => aimPid, (id) => { aimPid = id; });
 
+      zoneBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); launchZone(p1); });
       orbsBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); launchMiniOrbs(p1); });
       bombBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); launchSuperBomb(p1); });
       dashBtn.addEventListener('pointerdown', (e) => { if (!usesTouchControls()) return; e.stopPropagation(); dash(p1); });
@@ -2141,6 +2262,7 @@
         if (!usesTouchControls()) return;
         if (e.code === 'KeyG') { e.preventDefault(); launchSuperBomb(p1); }
         if (e.code === 'KeyH') { e.preventDefault(); launchMiniOrbs(p1); }
+        if (e.code === 'KeyJ') { e.preventDefault(); launchZone(p1); }
         if (e.code === 'KeyR') { e.preventDefault(); triggerReload(p1); }
         if (e.code === 'KeyQ') { e.preventDefault(); dash(p1); }
         if (e.code === 'KeyE') { e.preventDefault(); placeBox(p1); }
@@ -2181,7 +2303,7 @@
       function exportStatsJson() {
         const payload = { stats, lastMatch: lastReport };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v31-stats.json'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drop-zone-5-v33-stats.json'; a.click();
       }
       exportBtn.onclick = exportStatsJson;
       postExportBtn.onclick = exportStatsJson;
