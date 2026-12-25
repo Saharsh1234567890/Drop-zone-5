@@ -186,7 +186,12 @@
     }
     .stat-row span { color: var(--muted); }
     .stat-row strong { color: #f8fafc; font-weight: 800; }
-    .post-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; }
+    .post-actions {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
+      align-items: center; margin-top: auto; padding-top: 8px;
+      position: sticky; bottom: 0; background: rgba(5, 8, 17, 0.96);
+    }
+    .post-actions button { min-height: 44px; padding: 10px 16px; font-size: 13px; font-weight: 700; }
 
     .lobby-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .lobby-title { font-size: clamp(20px, 3vw, 28px); font-weight: 900; letter-spacing: 0.03em; }
@@ -405,8 +410,8 @@
                 <div class="mode-orb-row"><span class="orb p1"></span><span class="orb p2"></span><span class="orb bot"></span></div>
                 <div class="mode-name">2vBot</div>
                 <ul class="mode-list">
-                  <li><strong>Swarm:</strong> 1000 DMG → 10 Mini Orbs</li>
-                  <li><strong>Zone:</strong> 1500 DMG → 170 px heal/drain</li>
+                  <li><strong>Bomb:</strong> 400 DMG each · <strong>Swarm:</strong> 800 DMG → 8 Orbs</li>
+                  <li><strong>Zone:</strong> 1200 DMG each → 90 px r (180 px)</li>
                   <li><strong>Squad:</strong> Revives + reinforced waves</li>
                 </ul>
               </div>
@@ -471,7 +476,7 @@
         <div class="post-cards" id="postCards"></div>
 
         <div class="post-actions">
-          <div class="pause-sub">Controller: A = Rematch · B = Modes (Home)</div>
+          <div class="pause-sub">Controller: D-Pad L/R + A · B = Modes (Home)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="primary" id="rematchBtn">Rematch</button>
             <button type="button" id="postExportBtn">Export JSON</button>
@@ -515,7 +520,7 @@
 
     <div class="err" id="errBox"></div>
     <div class="keys">
-      <strong>Wave Supers:</strong> 500 Bomb · 1000 Swarm · 1500 Zone (170 px, +1 HP/s allies, -1 HP/s bots) · <strong>Xbox:</strong> D-Pad Up bomb · D-Pad Down orbs · D-Pad Left zone · <strong>Touch:</strong> G bomb · H orbs · J zone
+      <strong>Wave Supers:</strong> 1vBot 500/1000/1500 (10 orbs, 85px r) · 2vBot per-player 400 Bomb / 800 (8 Orbs) / 1200 Zone (90px r) · <strong>Xbox:</strong> LT bomb · RB orbs · LB zone · <strong>Touch:</strong> G bomb · H orbs · J zone
     </div>
   </div>
 
@@ -564,6 +569,11 @@
         miniOrbHitCd: 0.45,
         zoneReqDmg: 1500,
         zoneRadius: 85,
+        coopSuperReqDmg: 400,
+        coopMiniOrbReqDmg: 800,
+        coopMiniOrbCount: 8,
+        coopZoneReqDmg: 1200,
+        coopZoneRadius: 90,
         zoneDurationSec: 10.0,
         zoneTickSec: 1.0,
         zoneHealPerSec: 1,
@@ -706,6 +716,7 @@
       let lobbyPanelState = 'modes';
       let modeFocusIdx = 0;
       let subFocusIdx = 0;
+      let postFocusIdx = 0;
       let barFocusIdx = -1;
 
       function isDuelMode() { return matchType === '1v1_pads' || matchType === '1v1_bot'; }
@@ -714,6 +725,11 @@
       function isTwoPad() { return matchType === '1v1_pads' || matchType === '2vBot'; }
       function usesTouchControls() { return (matchType === '1vBot' || matchType === '1v1_bot' || matchType === '1v1_pads') && inputMode === 'touch'; }
       function hasWaveBots() { return matchType === '1vBot' || matchType === '2vBot'; }
+      function getBombReqDmg() { return matchType === '2vBot' ? CONFIG.coopSuperReqDmg : CONFIG.superReqDmg; }
+      function getOrbReqDmg() { return matchType === '2vBot' ? CONFIG.coopMiniOrbReqDmg : CONFIG.miniOrbReqDmg; }
+      function getOrbCount() { return matchType === '2vBot' ? CONFIG.coopMiniOrbCount : CONFIG.miniOrbCount; }
+      function getZoneReqDmg() { return matchType === '2vBot' ? CONFIG.coopZoneReqDmg : CONFIG.zoneReqDmg; }
+      function getZoneRadius() { return matchType === '2vBot' ? CONFIG.coopZoneRadius : CONFIG.zoneRadius; }
 
       function recordDamageDealt(ownerId, amount, source = 'gun') {
         const v = Math.max(0, Math.round(amount));
@@ -755,6 +771,10 @@
         return Array.from(document.querySelectorAll('.bar button')).filter((b) => b.style.display !== 'none');
       }
 
+      function getPostButtons() {
+        return [rematchBtn, postExportBtn, postHomeBtn];
+      }
+
       function updateFocusVisuals() {
         modeCols.forEach((c, i) => {
           c.classList.toggle('selected', c.dataset.mode === (matchType.startsWith('1v1') ? '1v1' : matchType));
@@ -765,7 +785,8 @@
         const inputBtns = [pickTouch, pickController];
         inputBtns.forEach((b, i) => b.classList.toggle('pad-focus', barFocusIdx === -1 && lobbyPanelState === 'input' && i === subFocusIdx));
         pauseOverlay.classList.toggle('pad-focus', barFocusIdx === -1 && pauseOverlay.classList.contains('show'));
-        rematchBtn.classList.toggle('pad-focus', barFocusIdx === -1 && !postMatchScreen.classList.contains('hidden'));
+        const postOpen = !postMatchScreen.classList.contains('hidden');
+        getPostButtons().forEach((b, i) => b.classList.toggle('pad-focus', barFocusIdx === -1 && postOpen && i === postFocusIdx));
 
         const barBtns = getBarButtons();
         barBtns.forEach((b, i) => b.classList.toggle('pad-focus', i === barFocusIdx));
@@ -908,21 +929,29 @@
         gunStatusEl.textContent = p1.overheated ? 'Gun: VENT!' : (p1.dmgBoostTimer > 0 ? `Gun: +DMG (${Math.ceil(p1.dmgBoostTimer)}s)` : 'Gun: Base');
         gunStatusEl.classList.toggle('boosted', p1.dmgBoostTimer > 0 || p1.overheated);
 
-        const p1Ready = p1.superDmg >= CONFIG.superReqDmg;
-        superTextEl.textContent = formatSuperLabel(p1.superDmg, CONFIG.superReqDmg);
+        const bombReq = getBombReqDmg();
+        const orbReq = getOrbReqDmg();
+        const orbCount = getOrbCount();
+        const zoneReq = getZoneReqDmg();
+        const zoneR = getZoneRadius();
+
+        const p1Ready = p1.superDmg >= bombReq;
+        superTextEl.textContent = formatSuperLabel(p1.superDmg, bombReq);
         superStatusEl.classList.toggle('ready', p1Ready);
 
-        const p1OrbReady = p1.orbDmg >= CONFIG.miniOrbReqDmg;
-        orbsTextEl.textContent = formatSuperLabel(p1.orbDmg, CONFIG.miniOrbReqDmg);
+        const p1OrbReady = p1.orbDmg >= orbReq;
+        orbsTextEl.textContent = formatSuperLabel(p1.orbDmg, orbReq);
         orbsStatusEl.classList.toggle('ready', p1OrbReady);
 
-        const p1ZoneReady = p1.zoneDmg >= CONFIG.zoneReqDmg;
-        zoneSuperTextEl.textContent = formatSuperLabel(p1.zoneDmg, CONFIG.zoneReqDmg);
+        const p1ZoneReady = p1.zoneDmg >= zoneReq;
+        zoneSuperTextEl.textContent = formatSuperLabel(p1.zoneDmg, zoneReq);
         zoneSuperStatusEl.classList.toggle('ready', p1ZoneReady);
 
-        p2SuperTextEl.textContent = formatSuperLabel(p2.superDmg, CONFIG.superReqDmg);
-        p2OrbsTextEl.textContent = formatSuperLabel(p2.orbDmg, CONFIG.miniOrbReqDmg);
-        p2ZoneTextEl.textContent = formatSuperLabel(p2.zoneDmg, CONFIG.zoneReqDmg);
+        p2SuperTextEl.textContent = formatSuperLabel(p2.superDmg, bombReq);
+        p2OrbsTextEl.textContent = formatSuperLabel(p2.orbDmg, orbReq);
+        p2ZoneTextEl.textContent = formatSuperLabel(p2.zoneDmg, zoneReq);
+        orbsBtn.textContent = `ORBS (${orbCount})`;
+        zoneBtn.textContent = `ZONE (${zoneR * 2})`;
 
         ammoEl.textContent = p1.reloadTimer > 0 ? 'RLD' : `${p1.ammo}/${CONFIG.magSize}`;
         p2AmmoEl.textContent = p2.reloadTimer > 0 ? 'RLD' : `${p2.ammo}/${CONFIG.magSize}`;
@@ -941,30 +970,35 @@
 
       function addSuperCharge(f, dmg) {
         if (!f) return;
-        if (f.superDmg < CONFIG.superReqDmg) {
+        const bombReq = getBombReqDmg();
+        const orbReq = getOrbReqDmg();
+        const orbCount = getOrbCount();
+        const zoneReq = getZoneReqDmg();
+        const zoneR = getZoneRadius();
+        if (f.superDmg < bombReq) {
           const prev = f.superDmg;
-          f.superDmg = Math.min(CONFIG.superReqDmg, f.superDmg + dmg);
-          if (prev < CONFIG.superReqDmg && f.superDmg >= CONFIG.superReqDmg) {
+          f.superDmg = Math.min(bombReq, f.superDmg + dmg);
+          if (prev < bombReq && f.superDmg >= bombReq) {
             const tag = f.id === 1 ? 'P1' : 'P2';
             addPopup(f.x, f.y - 34, `${tag} SUPER BOMB READY!`, '#fda4af', 0, -24, 1.3, 14);
             tone(980, 0.16, 'triangle', 0.08);
           }
         }
-        if (hasWaveBots() && f.orbDmg < CONFIG.miniOrbReqDmg) {
+        if (hasWaveBots() && f.orbDmg < orbReq) {
           const prevO = f.orbDmg;
-          f.orbDmg = Math.min(CONFIG.miniOrbReqDmg, f.orbDmg + dmg);
-          if (prevO < CONFIG.miniOrbReqDmg && f.orbDmg >= CONFIG.miniOrbReqDmg) {
+          f.orbDmg = Math.min(orbReq, f.orbDmg + dmg);
+          if (prevO < orbReq && f.orbDmg >= orbReq) {
             const tag = f.id === 1 ? 'P1' : 'P2';
-            addPopup(f.x, f.y - 52, `${tag} MINI ORBS READY!`, '#6ee7b7', 0, -24, 1.4, 14);
+            addPopup(f.x, f.y - 52, `${tag} ${orbCount} MINI ORBS READY!`, '#6ee7b7', 0, -24, 1.4, 14);
             tone(1120, 0.18, 'sine', 0.08);
           }
         }
-        if (hasWaveBots() && f.zoneDmg < CONFIG.zoneReqDmg) {
+        if (hasWaveBots() && f.zoneDmg < zoneReq) {
           const prevZ = f.zoneDmg;
-          f.zoneDmg = Math.min(CONFIG.zoneReqDmg, f.zoneDmg + dmg);
-          if (prevZ < CONFIG.zoneReqDmg && f.zoneDmg >= CONFIG.zoneReqDmg) {
+          f.zoneDmg = Math.min(zoneReq, f.zoneDmg + dmg);
+          if (prevZ < zoneReq && f.zoneDmg >= zoneReq) {
             const tag = f.id === 1 ? 'P1' : 'P2';
-            addPopup(f.x, f.y - 70, `${tag} 170PX ZONE READY!`, '#7dd3fc', 0, -24, 1.4, 14);
+            addPopup(f.x, f.y - 70, `${tag} ${zoneR}PX ZONE READY!`, '#7dd3fc', 0, -24, 1.4, 14);
             tone(1260, 0.18, 'triangle', 0.08);
           }
         }
@@ -972,8 +1006,10 @@
 
       function launchZone(f) {
         if (!active || paused || roundResetTimer > 0 || !hasWaveBots() || f.downed || f.hp <= 0) return;
-        if (f.zoneDmg < CONFIG.zoneReqDmg) {
-          addPopup(f.x, f.y - 24, `ZONE NEED ${Math.ceil(CONFIG.zoneReqDmg - f.zoneDmg)} DMG`, '#7dd3fc');
+        const zoneReq = getZoneReqDmg();
+        const zoneR = getZoneRadius();
+        if (f.zoneDmg < zoneReq) {
+          addPopup(f.x, f.y - 24, `ZONE NEED ${Math.ceil(zoneReq - f.zoneDmg)} DMG`, '#7dd3fc');
           return;
         }
         f.zoneDmg = 0;
@@ -982,7 +1018,7 @@
         let zx = f.x + Math.cos(f.aimAngle) * 75;
         let zy = f.y + Math.sin(f.aimAngle) * 75;
         const distFromCenter = Math.hypot(zx - 400, zy - 250);
-        const maxDist = Math.max(0, ringR - CONFIG.zoneRadius);
+        const maxDist = Math.max(0, ringR - zoneR);
         if (distFromCenter > maxDist && distFromCenter > 0.001) {
           zx = 400 + ((zx - 400) / distFromCenter) * maxDist;
           zy = 250 + ((zy - 250) / distFromCenter) * maxDist;
@@ -991,28 +1027,30 @@
           owner: f.id,
           x: zx,
           y: zy,
-          r: CONFIG.zoneRadius,
+          r: zoneR,
           life: CONFIG.zoneDurationSec,
           maxLife: CONFIG.zoneDurationSec,
           tickAcc: 0
         });
-        addRipple(zx, zy, CONFIG.zoneRadius, '#38bdf8', 0.45, 3.5);
-        addPopup(zx, zy - 26, '170PX ZONE DEPLOYED!', '#7dd3fc', 0, -20, 1.2, 13);
+        addRipple(zx, zy, zoneR, '#38bdf8', 0.45, 3.5);
+        addPopup(zx, zy - 26, `${zoneR}PX ZONE DEPLOYED!`, '#7dd3fc', 0, -20, 1.2, 13);
         tone(640, 0.16, 'sine', 0.07);
         syncHud();
       }
 
       function launchMiniOrbs(f) {
         if (!active || paused || roundResetTimer > 0 || !hasWaveBots() || f.downed || f.hp <= 0) return;
-        if (f.orbDmg < CONFIG.miniOrbReqDmg) {
-          addPopup(f.x, f.y - 24, `NEED ${Math.ceil(CONFIG.miniOrbReqDmg - f.orbDmg)} DMG`, '#94a3b8');
+        const orbReq = getOrbReqDmg();
+        const orbCount = getOrbCount();
+        if (f.orbDmg < orbReq) {
+          addPopup(f.x, f.y - 24, `NEED ${Math.ceil(orbReq - f.orbDmg)} DMG`, '#94a3b8');
           return;
         }
         f.orbDmg = 0;
-        matchTelemetry.orbsLaunched += CONFIG.miniOrbCount;
-        fighterStats[f.id].orbsLaunched += CONFIG.miniOrbCount;
-        for (let i = 0; i < CONFIG.miniOrbCount; i++) {
-          const a = (i / CONFIG.miniOrbCount) * Math.PI * 2;
+        matchTelemetry.orbsLaunched += orbCount;
+        fighterStats[f.id].orbsLaunched += orbCount;
+        for (let i = 0; i < orbCount; i++) {
+          const a = (i / orbCount) * Math.PI * 2;
           miniOrbs.push({
             owner: f.id,
             color: f.id === 2 ? '#fdba74' : '#34d399',
@@ -1027,15 +1065,16 @@
           });
         }
         addRipple(f.x, f.y, 70, '#34d399', 0.4, 3);
-        addPopup(f.x, f.y - 30, '10 MINI ORBS!', '#6ee7b7', 0, -24, 1.1, 13);
+        addPopup(f.x, f.y - 30, `${orbCount} MINI ORBS!`, '#6ee7b7', 0, -24, 1.1, 13);
         tone(840, 0.14, 'triangle', 0.07);
         syncHud();
       }
 
       function launchSuperBomb(f) {
         if (!active || paused || roundResetTimer > 0 || f.downed || f.hp <= 0) return;
-        if (f.superDmg < CONFIG.superReqDmg) {
-          addPopup(f.x, f.y - 24, `NEED ${Math.ceil(CONFIG.superReqDmg - f.superDmg)} DMG`, '#94a3b8');
+        const bombReq = getBombReqDmg();
+        if (f.superDmg < bombReq) {
+          addPopup(f.x, f.y - 24, `NEED ${Math.ceil(bombReq - f.superDmg)} DMG`, '#94a3b8');
           return;
         }
         f.superDmg = 0;
@@ -1183,6 +1222,10 @@
           if (barFocusIdx >= 0) {
             barFocusIdx = (barFocusIdx + dir + barBtns.length) % barBtns.length;
             updateFocusVisuals();
+          } else if (!postMatchScreen.classList.contains('hidden')) {
+            const postBtns = getPostButtons();
+            postFocusIdx = (postFocusIdx + dir + postBtns.length) % postBtns.length;
+            updateFocusVisuals();
           } else if (!lobbyOverlay.classList.contains('hidden')) {
             if (lobbyPanelState === 'modes') {
               modeFocusIdx = (modeFocusIdx + dir + modeCols.length) % modeCols.length;
@@ -1202,7 +1245,7 @@
             return;
           }
           if (paused) togglePause();
-          else if (!postMatchScreen.classList.contains('hidden')) startDrop();
+          else if (!postMatchScreen.classList.contains('hidden')) getPostButtons()[postFocusIdx].click();
           else if (!lobbyOverlay.classList.contains('hidden')) {
             if (lobbyPanelState === 'modes') modeCols[modeFocusIdx].click();
             else if (lobbyPanelState === 'duel') (subFocusIdx === 0 ? pickDuelBot : pickDuelOther).click();
@@ -1471,7 +1514,7 @@
           ['HP Left', hpLabel],
           ['DMG Dealt', fs.dmgDealt],
           ['Elims', fs.elims],
-          ['Bomb Left', formatSuperLabel(f.superDmg, CONFIG.superReqDmg)],
+          ['Bomb Left', formatSuperLabel(f.superDmg, getBombReqDmg())],
           ['Accuracy', `${acc} (${fs.pelletsHit}/${fs.pelletsFired})`],
           ['Crits', fs.crits],
           ['Gun DMG', fs.gunDmg],
@@ -1487,8 +1530,8 @@
           rows.splice(3, 0, ['Deaths', fs.deaths]);
         } else {
           rows.splice(3, 0, ['Warden Elims', fs.wardenElims]);
-          rows.splice(5, 0, ['Orbs Left', formatSuperLabel(f.orbDmg, CONFIG.miniOrbReqDmg)]);
-          rows.splice(6, 0, ['Zone Left', formatSuperLabel(f.zoneDmg, CONFIG.zoneReqDmg)]);
+          rows.splice(5, 0, ['Orbs Left', formatSuperLabel(f.orbDmg, getOrbReqDmg())]);
+          rows.splice(6, 0, ['Zone Left', formatSuperLabel(f.zoneDmg, getZoneReqDmg())]);
           rows.push(['Swarm Orbs', `${fs.orbsLaunched} (${fs.orbDmg} DMG)`]);
           rows.push(['Zones Used', `${fs.zonesLaunched} (${fs.zoneDrainDmg} DMG)`]);
         }
@@ -1588,6 +1631,7 @@
         postMatchScreen.style.display = 'flex';
         postMatchScreen.classList.remove('hidden');
         postMatchScreen.scrollTop = 0;
+        postFocusIdx = 0;
         barFocusIdx = -1;
         updateFocusVisuals();
       }
@@ -1678,7 +1722,7 @@
       function updateDuelBot(dt) {
         if (p2.hp <= 0 || p2Hearts <= 0) return;
         p2.aiBombCd = Math.max(0, (p2.aiBombCd || 1.4) - dt);
-        if (p2.superDmg >= CONFIG.superReqDmg && p2.aiBombCd <= 0) {
+        if (p2.superDmg >= getBombReqDmg() && p2.aiBombCd <= 0) {
           if (Math.random() < 0.45) launchSuperBomb(p2);
           p2.aiBombCd = 1.8 + Math.random() * 1.4;
         }
@@ -1728,24 +1772,27 @@
         const mx = deadzone(gp.axes[0] ?? 0), my = deadzone(gp.axes[1] ?? 0);
         const ax = deadzone(gp.axes[2] ?? 0), ay = deadzone(gp.axes[3] ?? 0);
         const pressed = (idx) => Boolean(gp.buttons[idx] && gp.buttons[idx].pressed);
-        const rt = pressed(7) || ((gp.buttons[7] && gp.buttons[7].value) || 0) > 0.35;
+        const trigVal = (idx) => ((gp.buttons[idx] && gp.buttons[idx].value) || 0);
+        const rt = pressed(7) || trigVal(7) > 0.35;
+        const ltNow = pressed(6) || trigVal(6) > 0.35;
+        const lbNow = pressed(4);
+        const rbNow = pressed(5);
         if (pressed(11) && !prev.r3) toggleFullscreen();
         if (pressed(8) && !prev.view) togglePause();
         if (pressed(9) && !prev.menu && !active) {
           startDrop();
         }
         if (active && !paused && roundResetTimer <= 0 && !f.downed && f.hp > 0) {
-          const lb = pressed(4), rb = pressed(5);
-          if (pressed(12) && !prev.dUp) launchSuperBomb(f);
-          if (pressed(13) && !prev.dDown) launchMiniOrbs(f);
-          if (pressed(14) && !prev.dLeft) launchZone(f);
+          if (ltNow && !prev.lt) launchSuperBomb(f);
+          if (rbNow && !prev.rb) launchMiniOrbs(f);
+          if (lbNow && !prev.lb) launchZone(f);
           if (pressed(3) && !prev.y) dash(f);
           if (pressed(1) && !prev.b) { placeWall(f); f.buildMode = false; }
           if (pressed(2) && !prev.x) { placeBox(f); f.buildMode = false; }
-          if ((lb && !prev.lb) || (rb && !prev.rb)) triggerReload(f);
         }
-        prev.r3 = pressed(11); prev.view = pressed(8); prev.menu = pressed(9); prev.dUp = pressed(12); prev.dDown = pressed(13); prev.dLeft = pressed(14);
-        prev.y = pressed(3); prev.b = pressed(1); prev.x = pressed(2); prev.lb = pressed(4); prev.rb = pressed(5);
+        prev.r3 = pressed(11); prev.view = pressed(8); prev.menu = pressed(9);
+        prev.lt = ltNow; prev.lb = lbNow; prev.rb = rbNow;
+        prev.y = pressed(3); prev.b = pressed(1); prev.x = pressed(2);
         return { mx, my, ax, ay, fire: rt };
       }
 
@@ -2047,9 +2094,12 @@
         if (f.dashTimer > 0) { ctx.rotate(f.dashAng); ctx.scale(1.26, 0.8); ctx.rotate(-f.dashAng); }
         ctx.beginPath(); ctx.arc(0, 0, f.r, 0, Math.PI * 2);
         ctx.fillStyle = f.hitFlash > 0 ? '#ffffff' : (f.invuln > 0 ? '#e2e8f0' : f.color); ctx.fill(); ctx.restore();
-        if (f.superDmg >= CONFIG.superReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 9, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)'; ctx.lineWidth = 2; ctx.stroke(); }
-        if (hasWaveBots() && f.orbDmg >= CONFIG.miniOrbReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 12, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
-        if (hasWaveBots() && f.zoneDmg >= CONFIG.zoneReqDmg) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 15, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 1.8; ctx.stroke(); }
+        const bombReq = getBombReqDmg();
+        const orbReq = getOrbReqDmg();
+        const zoneReq = getZoneReqDmg();
+        if (f.superDmg >= bombReq) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 9, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)'; ctx.lineWidth = 2; ctx.stroke(); }
+        if (hasWaveBots() && f.orbDmg >= orbReq) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 12, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
+        if (hasWaveBots() && f.zoneDmg >= zoneReq) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 15, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 1.8; ctx.stroke(); }
         if (f.shieldHp > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 6, 0, Math.PI * 2); ctx.strokeStyle = f.id === 1 ? 'rgba(96, 165, 250, 0.9)' : 'rgba(56, 189, 248, 0.9)'; ctx.lineWidth = 2.5; ctx.stroke(); }
         if (f.dmgBoostTimer > 0) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 3.5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; ctx.lineWidth = 1.8; ctx.stroke(); }
         if (f.reloadTimer > 0) {
